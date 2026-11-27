@@ -2,7 +2,8 @@
 
 import { Realtime } from "ably";
 import { useCallback, useEffect, useRef, useState } from "react";
-import MarketScene, { type AvatarId, type PlayerState } from "./market-scene";
+import MarketScene, { type AvatarId, type MarketActivity, type NearbyTarget, type PlayerState, type WheelState } from "./market-scene";
+import { CABIN_COUNT, type WheelStatus } from "../lib/ferris-wheel";
 
 const avatarChoices: { id: AvatarId; title: string; subtitle: string; icon: string }[] = [
   { id: "santa", title: "Santa", subtitle: "圣诞老人", icon: "🎅" },
@@ -84,18 +85,24 @@ export default function MarketExperience() {
   const moveRef = useRef({ x: 0, z: 0 });
   const playerRef = useRef<PlayerState>({ id: "self", name: "", avatar: "visitor", x: 0.2, z: 3.3, facing: 0 });
   const playersRef = useRef<Map<string, PlayerState>>(new Map());
-  const positionRef = useRef({ x: 0.2, z: 21, facing: 0 });
+  const positionRef = useRef({ x: 0.2, y: 0, z: 21, facing: 0 });
   const audioRef = useRef<HTMLAudioElement>(null);
   const [trackIndex, setTrackIndex] = useState(0);
   const [wallet, setWallet] = useState(50);
   const [gifts, setGifts] = useState<Gift[]>([]);
   const [bagOpen, setBagOpen] = useState(false);
-  const [nearby, setNearby] = useState<{kind:"ski"|"slide"|"npc"|"vendor"|"tree";index?:number}|null>(null);
+  const [nearby, setNearby] = useState<NearbyTarget | null>(null);
   const [dialogue, setDialogue] = useState<string|null>(null);
   const [dialogueStep, setDialogueStep] = useState(0);
   const [drink, setDrink] = useState(false);
   const [giftFlight, setGiftFlight] = useState("");
-  const activityRef = useRef<"ski"|"slide"|"dance"|null>(null);
+  const activityRef = useRef<MarketActivity | null>(null);
+  const [activity, setActivity] = useState<MarketActivity | null>(null);
+  const [wheelOccupancy, setWheelOccupancy] = useState<number | null>(null);
+  const [boarding, setBoarding] = useState(false);
+  const boardingRef = useRef(false);
+  const wheelRider = useRef("");
+  const wheelState = useRef<WheelState | null>(null);
   const earnedAtRef = useRef<Record<string,number>>({});
   const channelRef = useRef<ReturnType<Realtime["channels"]["get"]>|null>(null);
 
@@ -105,7 +112,48 @@ export default function MarketExperience() {
   }, []);
 
   const onVendor = useCallback((index: number) => setVendorIndex(index), []);
-  const onNearby = useCallback((target: {kind:"ski"|"slide"|"npc"|"vendor"|"tree";index?:number}|null) => setNearby(target), []);
+  const onNearby = useCallback((target: NearbyTarget | null) => setNearby(target), []);
+  const onPosition = useCallback((x: number, y: number, z: number, facing: number) => {
+    Object.assign(positionRef.current, { x, y, z, facing });
+  }, []);
+  const acceptWheelStatus = useCallback((status: WheelStatus, clockOffset: number) => {
+    if (status.serverNow < (wheelState.current?.status.serverNow ?? 0)) return;
+    wheelState.current = { status, clockOffset };
+    setWheelOccupancy(status.occupied.length);
+  }, []);
+
+  const requestWheel = useCallback(async (signal: AbortSignal, method: "GET" | "POST") => {
+    const query = new URLSearchParams({ room, rider: wheelRider.current });
+    const sent = Date.now();
+    const result = await fetch(`/api/ferris-wheel?${query}`, { method, signal, cache: "no-store" });
+    if (!result.ok && result.status !== 409) throw new Error("Wheel unavailable");
+    const status: WheelStatus = await result.json();
+    const clockOffset = status.serverNow - (sent + Date.now()) / 2;
+    if (!signal.aborted) acceptWheelStatus(status, clockOffset);
+    return status;
+  }, [room, acceptWheelStatus]);
+
+  const wheelRequests = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!joined) return;
+    const controller = new AbortController();
+    wheelRequests.current = controller;
+    let pending = false;
+    const refresh = async () => {
+      if (pending || boardingRef.current) return;
+      pending = true;
+      try { await requestWheel(controller.signal, "GET"); }
+      catch { if (!controller.signal.aborted) setWheelOccupancy(null); }
+      finally { pending = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 1500);
+    return () => {
+      controller.abort();
+      wheelRequests.current = null;
+      window.clearInterval(timer);
+    };
+  }, [joined, requestWheel]);
   useEffect(() => {
     const saved = window.localStorage.getItem("jj-market-profile");
     if(saved) try {
@@ -184,6 +232,7 @@ export default function MarketExperience() {
             name: safeNickname(typeof state.name === "string" ? state.name : "Guest"),
             avatar: avatarChoices.some((choice) => choice.id === state.avatar) ? state.avatar as AvatarId : "visitor",
             x: Number.isFinite(state.x) ? Number(state.x) : 0,
+            y: Number.isFinite(state.y) ? Number(state.y) : 0,
             z: Number.isFinite(state.z) ? Number(state.z) : 0,
             facing: Number.isFinite(state.facing) ? Number(state.facing) : 0,
           });
@@ -201,6 +250,7 @@ export default function MarketExperience() {
       const current = playersRef.current.get(message.clientId);
       if (!current) return;
       current.x = Number.isFinite(payload.x) ? Number(payload.x) : current.x;
+      current.y = Number.isFinite(payload.y) ? Math.max(0, Math.min(12, Number(payload.y))) : 0;
       current.z = Number.isFinite(payload.z) ? Number(payload.z) : current.z;
       current.facing = Number.isFinite(payload.facing) ? Number(payload.facing) : current.facing;
     };
@@ -213,7 +263,7 @@ export default function MarketExperience() {
         setConnection("full");
         return;
       }
-      await channel.presence.enter({ id, name: guestName, avatar, x: positionRef.current.x, z: positionRef.current.z, facing: 0 });
+      await channel.presence.enter({ id, name: guestName, avatar, ...positionRef.current });
       await updatePeers();
       setConnection("online");
     }).catch((error: unknown) => {
@@ -224,16 +274,18 @@ export default function MarketExperience() {
 
     let lastSent = 0;
     let lastX = positionRef.current.x;
+    let lastY = positionRef.current.y;
     let lastZ = positionRef.current.z;
     const positionTimer = window.setInterval(() => {
       const state = positionRef.current;
-      const moved = Math.hypot(state.x - lastX, state.z - lastZ) > 0.06;
+      const moved = Math.hypot(state.x - lastX, state.y - lastY, state.z - lastZ) > 0.06;
       if (!moved || channel.state !== "attached") return;
-      lastX = state.x;
-      lastZ = state.z;
       if (Date.now() - lastSent < 160) return;
+      lastX = state.x;
+      lastY = state.y;
+      lastZ = state.z;
       lastSent = Date.now();
-      void channel.publish("walk", { x: state.x, z: state.z, facing: state.facing }).catch(() => {});
+      void channel.publish("walk", { ...state }).catch(() => {});
     }, 120);
 
     return () => {
@@ -250,19 +302,6 @@ export default function MarketExperience() {
   }, [joined, guestName, avatar, room, showToast]);
 
   useEffect(() => {
-    if (!joined) return;
-    const id = window.setInterval(() => {
-      const input = moveRef.current;
-      if (Math.hypot(input.x, input.z) < 0.05) return;
-      positionRef.current.x = Math.max(-27, Math.min(27, positionRef.current.x + input.x * 0.12));
-      positionRef.current.z = Math.max(-30, Math.min(31, positionRef.current.z + input.z * 0.12));
-      positionRef.current.facing = Math.atan2(input.x, input.z);
-      playerRef.current = { ...playerRef.current, x: positionRef.current.x, z: positionRef.current.z, facing: positionRef.current.facing };
-    }, 40);
-    return () => window.clearInterval(id);
-  }, [joined]);
-
-  useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     if (audioEnabled) void audio.play().catch(() => setAudioEnabled(false));
@@ -274,6 +313,9 @@ export default function MarketExperience() {
     setNickname(cleaned);
     setGuestName(cleaned);
     playerRef.current = { ...playerRef.current, name: cleaned, avatar };
+    wheelRider.current = makeGuestId();
+    wheelState.current = null;
+    setWheelOccupancy(null);
     setJoined(true);
   };
   const earn = (key:string, amount:number) => {
@@ -292,11 +334,49 @@ export default function MarketExperience() {
     if(index===0) setDrink(true);
     showToast(language==="zh"?`买到${shop.title} · -$${price}`:`${vendorEnglish[index]} purchased · -$${price}`);
   };
-  const play = (kind:"ski"|"slide") => {
-    activityRef.current=kind;
-    window.setTimeout(()=>earn(kind,kind==="ski"?5:3),4500);
-    showToast(kind==="ski"?(language==="zh"?"开始滑雪！用 A / D、方向键或摇杆左右控制。":"Skiing! Steer with A / D, arrow keys, or the joystick."):(language==="zh"?"坐稳啦，雪人滑梯出发！":"Hold tight — down the snowman slide!") );
+  const onActivityFinish = useCallback(() => {
+    setActivity(null);
+  }, []);
+
+  const wheelFinishMessage = useRef("");
+  wheelFinishMessage.current = language === "zh" ? "一圈结束，已回到摩天轮入口。" : "One lap complete. You’re back at the boarding platform.";
+  const onWheelFinish = useCallback(() => {
+    setActivity(null);
+    showToast(wheelFinishMessage.current);
+  }, [showToast]);
+
+  const boardWheel = async () => {
+    const controller = wheelRequests.current;
+    if (!controller || boardingRef.current || activityRef.current || wheelOccupancy === CABIN_COUNT) return;
+    boardingRef.current = true;
+    setBoarding(true);
+    try {
+      const status = await requestWheel(controller.signal, "POST");
+      if (controller.signal.aborted) return;
+      if (status.ride) {
+        activityRef.current = "wheel";
+        setActivity("wheel");
+      }
+    } catch {
+      if (!controller.signal.aborted) showToast(language === "zh" ? "暂时无法登舱，请重试。" : "Boarding is unavailable. Try again.");
+    } finally {
+      if (!controller.signal.aborted) {
+        boardingRef.current = false;
+        setBoarding(false);
+      }
+    }
   };
+
+  const play = (kind: "ski" | "slide" | "dance") => {
+    if (activityRef.current || boardingRef.current) return;
+    activityRef.current = kind;
+    setActivity(kind);
+    const duration = kind === "ski" ? 7000 : 4500;
+    window.setTimeout(() => earn(kind, kind === "ski" ? 5 : kind === "slide" ? 3 : 2), duration);
+    if (kind === "ski") showToast(language === "zh" ? "从山顶出发！用 A / D、方向键或摇杆转向。" : "Ski from the summit! Steer with A / D, arrow keys or the joystick.");
+    if (kind === "slide") showToast(language === "zh" ? "坐稳啦，雪人滑梯出发！" : "Hold tight — down the snowman slide!");
+  };
+
   const sendGift = (gift:Gift,to:string) => {
     const peer=playersRef.current.get(to);
     if(!peer || !channelRef.current){showToast(language==="zh"?"朋友暂时不在线。":"Your friend is not online right now.");return;}
@@ -332,7 +412,7 @@ export default function MarketExperience() {
   return (
     <main className="market-shell">
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} />}
+      {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} />}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 
@@ -351,7 +431,15 @@ export default function MarketExperience() {
               <button className="icon-button zoom-button" aria-label={language==="zh"?"缩小视角":"Zoom out"} title={language==="zh"?"缩小":"Zoom out"} onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: 3 }))}>−</button>
               <button className="icon-button zoom-button" aria-label={language==="zh"?"放大视角":"Zoom in"} title={language==="zh"?"放大":"Zoom in"} onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: -3 }))}>＋</button>
               <button className="icon-button lang-button" aria-label="切换语言" onClick={()=>setLanguage(language==="zh"?"en":"zh")}>{t.language}</button>
-              <button className="icon-button" aria-label={language==="zh"?"更换角色":"Change character"} title={language==="zh"?"更换角色":"Change character"} onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
+              <button className="icon-button" aria-label={language==="zh"?"更换角色":"Change character"} title={language==="zh"?"更换角色":"Change character"} onClick={() => {
+                activityRef.current = null;
+                boardingRef.current = false;
+                setActivity(null);
+                setBoarding(false);
+                setNearby(null);
+                setJoined(false);
+                setConnection("idle");
+              }}>♙</button>
             </div>
           </header>
           <div className="bottom-hud">
@@ -363,9 +451,32 @@ export default function MarketExperience() {
           {connection === "offline" && <div className="connection-note">{language==="zh"?"实时房间暂不可用 · 你仍可以先逛一圈":t.offline}</div>}
         </>
       )}
-      {joined && nearby && vendorIndex===null && !bagOpen && !dialogue && (
-        <div className="nearby-action"><span>{nearby.kind==="ski"?t.skiName:nearby.kind==="slide"?t.slideName:nearby.kind==="tree"?t.title:nearby.kind==="vendor"?(language==="zh"?vendors[nearby.index??0].title:vendorEnglish[nearby.index??0]):t.npc}</span>
-          <button onClick={()=>nearby.kind==="npc" ? (setDialogueStep(0),setDialogue((language==="zh"?greetings:greetingsEn)[(nearby.index??0)%greetings.length])) : nearby.kind==="vendor" ? setVendorIndex(nearby.index??0) : nearby.kind==="tree" ? (activityRef.current="dance",window.setTimeout(()=>{activityRef.current=null;earn("dance",2);},3500)) : play(nearby.kind)}>{nearby.kind==="ski"?t.ski:nearby.kind==="slide"?t.slide:nearby.kind==="vendor"?t.vendor:nearby.kind==="tree"?t.dance:t.greet}</button></div>
+      {activity === "wheel" && (
+        <div className="nearby-action" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
+      )}
+      {joined && nearby && !activity && vendorIndex === null && !bagOpen && !dialogue && (
+        nearby.kind === "wheel" ? (
+          <div className="nearby-action">
+            <span>{language === "zh" ? "烟花摩天轮" : "Fireworks Ferris Wheel"}{wheelOccupancy !== null && <small className="wheel-capacity"> {wheelOccupancy}/{CABIN_COUNT}</small>}</span>
+            <button disabled={boarding || wheelOccupancy === CABIN_COUNT} onClick={() => void boardWheel()}>
+              {wheelOccupancy === CABIN_COUNT
+                ? (language === "zh" ? "当前满员，需要排队" : "Full · Please wait")
+                : boarding ? (language === "zh" ? "正在登舱…" : "Boarding…")
+                : (language === "zh" ? "坐摩天轮" : "Ride the Ferris wheel")}
+            </button>
+          </div>
+        ) : (
+          <div className="nearby-action">
+            <span>{nearby.kind === "ski" ? t.skiName : nearby.kind === "slide" ? t.slideName : nearby.kind === "tree" ? t.title : nearby.kind === "vendor" ? (language === "zh" ? vendors[nearby.index ?? 0].title : vendorEnglish[nearby.index ?? 0]) : t.npc}</span>
+            <button onClick={() => {
+              if (nearby.kind === "npc") {
+                setDialogueStep(0);
+                setDialogue((language === "zh" ? greetings : greetingsEn)[(nearby.index ?? 0) % greetings.length]);
+              } else if (nearby.kind === "vendor") setVendorIndex(nearby.index ?? 0);
+              else if (nearby.kind !== "wheel") play(nearby.kind === "tree" ? "dance" : nearby.kind);
+            }}>{nearby.kind === "ski" ? t.ski : nearby.kind === "slide" ? t.slide : nearby.kind === "vendor" ? t.vendor : nearby.kind === "tree" ? t.dance : t.greet}</button>
+          </div>
+        )
       )}
       {dialogue && <section className="dialogue-card game-dialogue" aria-label={t.conversation}>
         <button className="dialogue-end" aria-label={t.close} onClick={()=>setDialogue(null)}>×</button>

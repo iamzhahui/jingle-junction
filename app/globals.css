@@ -157,3 +157,6 @@ button { cursor: pointer; }
 .join-language { float:right; padding:5px 11px; border:1px solid rgba(255,255,255,.24); border-radius:99px; color:#f8ecd7; background:rgba(255,255,255,.06); }
 .lang-button { width:52px; font:12px Arial,sans-serif; }
 @media(max-width:760px){.game-dialogue{bottom:145px;padding:14px;width:calc(100% - 22px)}.dialogue-line .dialogue-portrait{width:58px;height:65px;flex-basis:58px}.game-dialogue .speech-bubble{padding:12px;font-size:13px}.game-dialogue h3{font-size:17px}.vendor-game-dialogue{bottom:90px}}
+
+.nearby-action button:disabled { opacity: .7; cursor: default; }
+.wheel-capacity { display: block; margin-top: 4px; color: #dfc391; font-variant-numeric: tabular-nums; }

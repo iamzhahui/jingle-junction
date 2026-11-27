@@ -2,9 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
+import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
+
+export type MarketActivity = "ski" | "slide" | "dance" | "wheel";
+export type NearbyTarget = { kind: Exclude<MarketActivity, "dance"> | "npc" | "vendor" | "tree"; index?: number };
+export type WheelState = { status: WheelStatus; clockOffset: number };
+const SKI_DURATION = 7;
 
 export type AvatarId = "santa" | "elf" | "reindeer" | "snowman" | "gingerbread" | "visitor";
-export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; z: number; facing: number };
+export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; y?: number; z: number; facing: number };
 
 const AVATARS: Record<AvatarId, { coat: number; trim: number; hat: number; skin: number }> = {
   santa: { coat: 0xb83237, trim: 0xf5e9d4, hat: 0xb83237, skin: 0xe8b994 },
@@ -201,79 +208,6 @@ function makeAvatar(avatar: AvatarId, name: string) {
   return group;
 }
 
-function buildTree(scene: THREE.Scene, x: number, z: number) {
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.45, 24), mat(0xe7dfcd));
-  pedestal.position.set(x, 0.2, z);
-  scene.add(pedestal);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.34, 1.1, 8), mat(0x704a37));
-  trunk.position.set(x, 0.54, z);
-  trunk.castShadow = true;
-  scene.add(trunk);
-  const greens = [0x255244, 0x2c604d, 0x34705a];
-  for (let layer = 0; layer < 7; layer++) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.5 - layer * 0.29, 2.4, 14), mat(greens[layer % greens.length]));
-    cone.position.set(x, 1.7 + layer * 0.81, z);
-    cone.castShadow = true;
-    scene.add(cone);
-  }
-  for (let i = 0; i < 180; i++) {
-    const angle = i * 2.399;
-    const y = 1.15 + (i / 180) * 6.0;
-    const radius = 2.35 * (1 - (y - 1.15) / 6.9) + 0.12;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), new THREE.MeshStandardMaterial({
-      color: i % 3 === 0 ? 0xe9bd62 : i % 3 === 1 ? 0xc64d45 : 0xf6e6bf,
-      emissive: i % 3 === 0 ? 0x9c6827 : i % 3 === 1 ? 0x76211f : 0x887248,
-      emissiveIntensity: 1.4,
-      roughness: 0.35,
-    }));
-    bulb.position.set(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
-    scene.add(bulb);
-  }
-  for (let i = 0; i < 46; i++) {
-    const t = i / 46;
-    const angle = i * 2.17;
-    const y = 1.3 + t * 5.7;
-    const radius = 2.4 * (1 - t * .9);
-    const ornament = new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),new THREE.MeshStandardMaterial({color:[0xc8423e,0xd9b75f,0xe8dfc7,0x49745c][i%4],metalness:.35,roughness:.28,emissive:[0x40100e,0x3c2b10,0x3a3528,0x102419][i%4],emissiveIntensity:.18}));
-    ornament.position.set(x+Math.cos(angle)*radius,y,z+Math.sin(angle)*radius);scene.add(ornament);
-  }
-  for (let i = 0; i < 75; i++) {
-    const t = i / 75;
-    const angle = t * Math.PI * 18;
-    const y = 1.3 + t * 5.9;
-    const radius = 2.45 * (1 - t * 0.9);
-    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffdf91 }));
-    bead.position.set(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
-    scene.add(bead);
-  }
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xc8892c, emissiveIntensity: 1.8, metalness: 0.3 }));
-  star.position.set(x, 7.25, z);
-  scene.add(star);
-  const halo = new THREE.PointLight(0xffc56e, 42, 12, 1.8);
-  halo.position.set(x, 5.1, z + 1);
-  scene.add(halo);
-  for (let i = 0; i < 12; i++) {
-    const t = i / 12;
-    const y = 1.65 + t * 4.7;
-    const radius = 2.28 * (1 - t * 0.82);
-    const angle = i * 2.4;
-    const bow = new THREE.Group();
-    const ribbon = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.075, 8, 16), mat(i % 2 ? 0xe8c78d : 0xc8534b));
-    ribbon.scale.set(1.35, 0.72, 0.6);
-    bow.add(ribbon);
-    bow.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat(0xf3dba9)));
-    bow.position.set(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
-    scene.add(bow);
-  }
-  for (let i = 0; i < 20; i++) {
-    const gift = new THREE.Mesh(new THREE.BoxGeometry(0.45 + i % 3 * 0.13, 0.38 + i % 2 * 0.14, 0.48), mat([0xb7423d, 0xe1bd70, 0x476958][i % 3]));
-    gift.position.set(x + Math.sin(i * 1.1) * (1.1 + i % 3 * 0.45), 0.5, z + Math.cos(i * 1.1) * (1.1 + i % 3 * 0.45));
-    gift.rotation.y = i * 0.55;
-    gift.castShadow = true;
-    scene.add(gift);
-  }
-}
-
 function buildStall(scene: THREE.Scene, x: number, z: number, title: string, color: number, index: number, onClick: (index: number) => void, hitTargets: THREE.Object3D[], facing = 0) {
   const stall = new THREE.Group();
   stall.position.set(x, 0, z);
@@ -425,14 +359,22 @@ export default function MarketScene({
   onVendor,
   onNearby,
   activityRef,
+  wheelState,
+  onWheelFinish,
+  onActivityFinish,
+  onPosition,
 }: {
   avatar: AvatarId;
   name: string;
   controls: React.MutableRefObject<{ x: number; z: number }>;
   players: React.MutableRefObject<Map<string, PlayerState>>;
   onVendor: (index: number) => void;
-  onNearby: (target: { kind: "ski" | "slide" | "npc" | "vendor" | "tree"; index?: number } | null) => void;
-  activityRef: React.MutableRefObject<"ski" | "slide" | "dance" | null>;
+  onNearby: (target: NearbyTarget | null) => void;
+  activityRef: React.MutableRefObject<MarketActivity | null>;
+  wheelState: React.MutableRefObject<WheelState | null>;
+  onWheelFinish: () => void;
+  onActivityFinish: () => void;
+  onPosition: (x: number, y: number, z: number, facing: number) => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -476,7 +418,7 @@ export default function MarketScene({
     const promenade = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.025, 65), pathMat);
     promenade.position.set(0, -0.016, 4);
     scene.add(promenade);
-    const crossPath = new THREE.Mesh(new THREE.BoxGeometry(66, 0.025, 6.2), pathMat);
+    const crossPath = new THREE.Mesh(new THREE.BoxGeometry(75, 0.025, 6.2), pathMat);
     crossPath.position.set(0, -0.015, 0);
     scene.add(crossPath);
     for (let i = 0; i < 360; i++) {
@@ -488,41 +430,28 @@ export default function MarketScene({
       scene.add(pebble);
     }
 
-    buildTree(scene, 0, 0);
+    const pixelRatio = renderer.getPixelRatio();
+    buildChristmasTree(scene, pixelRatio);
+    const ferrisWheel = buildFerrisWheel(scene, pixelRatio);
     const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts"];
     const vendorColors = [0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a];
     const hitTargets: THREE.Object3D[] = [];
-    const stallSites: [number, number][] = [[-17,-12],[-18,-4],[-17,7],[-8,16],[5,17],[16,12],[19,3],[17,-9],[8,-17],[-4,-19],[-17,25],[24,-19]];
+    const stallSites: [number, number][] = [[-17,-12],[-18,-4],[-17,7],[-8,16],[5,17],[16,12],[15,13],[12,-16],[8,-17],[-4,-19],[-17,25],[24,-24]];
     for (let i = 0; i < 12; i++) {
       const [x,z] = stallSites[i];
       buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.atan2(-x, -z));
     }
     // Curving sightlines and two destinations beyond the shopping lane.
-    for (const [x,z,a] of [[-10,8,0],[10,-7,0.4],[-24,-19,1.2]]) buildCabin(scene,x,z,a);
-    for (const [x,z] of [[-14,2],[-13,13],[11,8],[17,-17],[-24,6],[-4,-25]]) buildPine(scene,x,z,1.65);
-    // Snowy ski hill sits inside the market's northeast edge, away from the cabins.
-    const hillGeo = new THREE.BufferGeometry();
-    hillGeo.setAttribute("position", new THREE.Float32BufferAttribute([
-      8,0.08,12, 24,0.08,12, 22,0.08,29, 9,0.08,29, 14,6.2,13,
-    ],3));
-    hillGeo.setIndex([0,1,4, 1,2,4, 2,3,4, 3,0,4]); hillGeo.computeVertexNormals();
-    const hill = new THREE.Mesh(hillGeo,new THREE.MeshStandardMaterial({color:0xd9edf3,roughness:.84,side:THREE.DoubleSide}));
-    hill.position.y=0; hill.receiveShadow=true; scene.add(hill);
-    const pisteGeo=new THREE.BufferGeometry();
-    pisteGeo.setAttribute("position",new THREE.Float32BufferAttribute([14.4,5.3,14,18.2,5.3,14,20.7,.2,28.2,16.8,.2,28.2],3));
-    pisteGeo.setIndex([0,1,2,0,2,3]); pisteGeo.computeVertexNormals();
-    scene.add(new THREE.Mesh(pisteGeo,new THREE.MeshStandardMaterial({color:0xf4fbff,roughness:.55,side:THREE.DoubleSide})));
-    for(let i=0;i<9;i++){
-      const x=9+(i%3)*6.7, z=13+Math.floor(i/3)*5.2;
-      buildPine(scene,x,z,1.05+(i%2)*.25);
-    }
-    for(const x of [15.7,19.5]){const rail=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,15,8),mat(0x9bcbd8));rail.position.set(x,2.7,21);rail.rotation.x=-.3;scene.add(rail);}
+    for (const [x,z,a] of [[-10,8,0],[9,-8,0.4],[-24,-19,1.2]]) buildCabin(scene,x,z,a);
+    for (const [x,z] of [[-14,2],[-13,13],[11,8],[16,-20],[-25,6],[-8,-26]]) buildPine(scene,x,z,1.65);
+    buildSkiHill(scene);
 
     // The snowman's local +Z points toward the Christmas tree.
     const snowmanSlide = new THREE.Group();
-    snowmanSlide.position.set(-22, 0, 17);
+    snowmanSlide.position.set(-32, 0, 0);
     snowmanSlide.rotation.y = Math.atan2(-snowmanSlide.position.x, -snowmanSlide.position.z);
     scene.add(snowmanSlide);
+    snowmanSlide.scale.setScalar(1.16);
     snowmanSlide.updateMatrixWorld(true);
 
     const snowmanSnow = mat(0xf6f5ed);
@@ -597,7 +526,9 @@ export default function MarketScene({
     for (let i = 0; i < 48; i++) {
       const angle = i / 48 * Math.PI * 2;
       const radius = 29 + (i % 5) * 2.1;
-      buildPine(scene, Math.cos(angle) * radius, Math.sin(angle) * radius, 1.3 + i % 4 * 0.23);
+      const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+      if ((x > 18 && Math.abs(z) < 24) || (x < -24 && Math.abs(z) < 5) || (z < -24 && Math.abs(x) < 7)) continue;
+      buildPine(scene, x, z, 1.3 + i % 4 * 0.23);
     }
     [[-31,-20,0.5],[31,-19,-0.5],[-29,22,1]].forEach(([x,z,a]) => buildCabin(scene,x,z,a));
     for (let i = 0; i < 16; i++) {
@@ -619,20 +550,7 @@ export default function MarketScene({
     const rinkSign = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.48, 0.16), mat(0x314f5d));
     rinkSign.position.set(0, 1.2, 24.22);
     scene.add(rinkSign);
-    const fireworks: THREE.Group[] = [];
-    for (let burst=0;burst<5;burst++) {
-      const cluster=new THREE.Group();
-      cluster.position.set(-22+burst*7,15+(burst%3)*3,-19);
-      for(let spark=0;spark<22;spark++) {
-        const theta=spark/22*Math.PI*2;
-        const phi=(spark%5)/5*Math.PI;
-        const dot=new THREE.Mesh(new THREE.SphereGeometry(0.12,6,5),new THREE.MeshBasicMaterial({color:[0xffcb70,0xe4667a,0x7ac9ff,0xb4f0b3,0xd8a5ff][burst]}));
-        dot.position.set(Math.cos(theta)*Math.sin(phi),Math.cos(phi),Math.sin(theta)*Math.sin(phi));
-        cluster.add(dot);
-      }
-      scene.add(cluster);
-      fireworks.push(cluster);
-    }
+    const animateFireworks = buildFireworks(scene, pixelRatio);
     const sleigh=new THREE.Group();
     const sled=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.65,1.1),mat(0xa93235));
     sled.position.y=0.5;
@@ -691,7 +609,7 @@ export default function MarketScene({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const orbit = { yaw: 0.64, pitch: 0.82, distance: 22, dragging: false, x: 0, y: 0 };
+    const orbit = { yaw: 0, pitch: 0.64, distance: 23, dragging: false, x: 0, y: 0 };
     const destination = new THREE.Vector3(local.position.x, 0, local.position.z);
     const onPointerDown = (event: PointerEvent) => {
       orbit.dragging = true;
@@ -749,31 +667,75 @@ export default function MarketScene({
     let lastZone = "";
     let lastZoneCheck = 0;
     let actionStart = 0;
+    let skiOffset = 0;
+    const cameraAim = new THREE.Vector3(0, 4.6, 16);
+    const cameraTarget = new THREE.Vector3();
+    const emptySeats: number[] = [];
     const target = new THREE.Vector3();
     const animate = (now: number) => {
       const dt = Math.min(0.05, (now - previous) / 1000);
       previous = now;
       const input = controls.current;
-      if (activityRef.current) {
-        if (!actionStart) actionStart = now;
-        const elapsed = (now-actionStart)/1000;
-        if (activityRef.current === "ski") {
-          local.position.x=THREE.MathUtils.clamp(local.position.x+input.x*4*dt,14.5,19);
-          local.position.z=14+elapsed*3.1;
-          local.position.y=Math.max(0,5.3-(local.position.z-14)*0.34);
-          local.rotation.z=-input.x*0.23;
-          (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board)=>board.visible=true);
-        } else if(activityRef.current === "slide") {
-          const progress = Math.min(elapsed / 4.5, 1);
-          slidePath.getPointAt(progress, local.position);
+      const wheel = wheelState.current;
+      const serverNow = Date.now() + (wheel?.clockOffset ?? 0);
+      const wheelElapsed = wheel ? Math.max(0, Math.min(serverNow, wheel.status.movingUntil) - wheel.status.epoch) : 0;
+      ferrisWheel.update((wheelElapsed % RIDE_DURATION) / RIDE_DURATION * Math.PI * 2, wheel?.status.occupied ?? emptySeats);
+      const riding = activityRef.current === "wheel";
+      local.scale.setScalar(riding ? .51 : 1);
+      if (riding) {
+        const ride = wheel?.status.ride;
+        if (ride && ride.endsAt > serverNow) {
+          ferrisWheel.passenger(ride.seat, local.position);
+          local.rotation.set(0, Math.PI, 0);
+        } else {
+          local.position.set(0, 0, WHEEL_BOARD_Z);
+          local.scale.setScalar(1);
+          destination.copy(local.position);
+          activityRef.current = null;
+          onWheelFinish();
+        }
+        actionStart = 0;
+      } else if (activityRef.current) {
+        if (!actionStart) {
+          actionStart = now;
+          skiOffset = 0;
+        }
+        const elapsed = (now - actionStart) / 1000;
+        const activity = activityRef.current;
+        let duration = 4.5;
+        if (activity === "ski") {
+          duration = SKI_DURATION;
+          const t = Math.min(elapsed / duration, 1);
+          const progress = t * t * (3 - 2 * t);
+          const z = THREE.MathUtils.lerp(SKI_START_Z, SKI_END_Z, progress);
+          skiOffset = THREE.MathUtils.clamp(skiOffset + input.x * 2.1 * dt, -1.61, 1.61);
+          const pitch = Math.atan2(skiHeight(z) - skiHeight(z + .15), .15);
+          local.position.set(skiCenter(z) + skiOffset, skiHeight(z), z);
+          local.rotation.set(pitch * .74, Math.atan2(skiCenter(z + .2) - skiCenter(z) + input.x * .11, .2), -input.x * .18, "YXZ");
+          destination.copy(local.position);
+          (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board) => { board.visible = true; });
+        } else if (activity === "slide") {
+          slidePath.getPointAt(Math.min(elapsed / duration, 1), local.position);
           snowmanSlide.localToWorld(local.position);
-          local.rotation.set(-0.16, snowmanSlide.rotation.y, 0);
+          local.rotation.set(-.16, snowmanSlide.rotation.y, 0);
           destination.copy(local.position);
         } else {
-          local.rotation.y += dt*5; local.position.y = Math.abs(Math.sin(elapsed*8))*.18;
+          duration = 4.5;
+          local.rotation.y += dt * 5;
+          local.position.y = Math.abs(Math.sin(elapsed * 8)) * .18;
         }
-        if(elapsed>4.5) { activityRef.current=null; actionStart=0; local.rotation.set(0,0,0); (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board)=>board.visible=false); }
-      } else actionStart=0;
+        if (elapsed >= duration) {
+          activityRef.current = null;
+          actionStart = 0;
+          local.position.y = 0;
+          local.rotation.set(0, 0, 0);
+          (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board) => { board.visible = false; });
+          onActivityFinish();
+        }
+      } else {
+        actionStart = 0;
+        local.position.y = 0;
+      }
       const length = Math.hypot(input.x, input.z);
       if (!activityRef.current && length > 0.05) {
         local.position.x += (input.x / Math.max(1, length)) * 3.4 * dt;
@@ -791,12 +753,17 @@ export default function MarketScene({
           local.rotation.y = Math.atan2(dx, dz);
         }
       }
-      local.position.x = THREE.MathUtils.clamp(local.position.x, -27, 27);
-      local.position.z = THREE.MathUtils.clamp(local.position.z, -30, 31);
+      if (!activityRef.current) {
+        local.position.x = THREE.MathUtils.clamp(local.position.x, -29, 32);
+        local.position.z = THREE.MathUtils.clamp(local.position.z, -29, 31);
+        local.position.y = skiTerrainHeight(local.position.x, local.position.z);
+      }
+      onPosition(local.position.x, local.position.y, local.position.z, local.rotation.y);
       if (now-lastZoneCheck>250) {
         lastZoneCheck=now;
-        let zone: { kind:"ski"|"slide"|"npc"|"vendor"|"tree"; index?:number } | null=null;
-        if(local.position.x>10 && local.position.x<25 && local.position.z>10 && local.position.z<30) zone={kind:"ski"};
+        let zone: NearbyTarget | null = null;
+        if (Math.hypot(local.position.x, local.position.z - WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
+        else if (local.position.x > 21 && local.position.z > -4 && local.position.z < 23) zone = { kind: "ski" };
         else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 4.2) zone={kind:"slide"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
         else for(let i=0;i<npcPositions.length;i++) if(Math.hypot(local.position.x-npcPositions[i][0],local.position.z-npcPositions[i][1])<2.5){zone={kind:"npc",index:i};break;}
@@ -825,12 +792,12 @@ export default function MarketScene({
           actors.set(id, group);
         }
         group.position.x = THREE.MathUtils.damp(group.position.x, peer.x, 8, dt);
+        group.position.y = THREE.MathUtils.damp(group.position.y, peer.y ?? 0, 8, dt);
         group.position.z = THREE.MathUtils.damp(group.position.z, peer.z, 8, dt);
         group.rotation.y = peer.facing;
       });
 
       actors.forEach((actor, id) => {
-        if (id !== "self") actor.position.y = 0;
         if (id.startsWith("npc-")) {
           const home = npcPositions[Number(id.slice(4))];
           if (home) {
@@ -863,26 +830,37 @@ export default function MarketScene({
       }
       points.needsUpdate = true;
       snowflakes.rotation.y = Math.sin(now * 0.00005) * 0.02;
-      fireworks.forEach((burst,i)=>{
-        const phase=((now/1600+i*0.29)%1);
-        burst.scale.setScalar(0.2+phase*3.2);
-        burst.visible=phase<0.78;
-        burst.rotation.y=now*0.0002;
-      });
-      sleigh.position.x=-30+(now*0.0024)%60;
-      sleigh.position.y=19+Math.sin(now*0.0007)*1.1;
+      animateFireworks(dt, riding);
+      sleigh.position.x = -30 + (now * .0024) % 60;
+      sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
 
-      target.set(local.position.x, 0, local.position.z);
-      const cameraTarget = new THREE.Vector3(
-        local.position.x + Math.sin(orbit.yaw) * orbit.distance,
-        local.position.y + Math.sin(orbit.pitch) * orbit.distance,
-        local.position.z + Math.cos(orbit.yaw) * orbit.distance,
-      );
-      camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 2.8));
-      camera.lookAt(target);
+      if (riding) {
+        cameraTarget.set(local.position.x * .72, local.position.y + 3.2, local.position.z + 11.5);
+        target.set(0, 17, -53);
+      } else if (activityRef.current === "ski") {
+        cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
+        target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
+      } else {
+        const northView = THREE.MathUtils.smoothstep(-local.position.z, 4, 25);
+        target.set(
+          local.position.x - Math.sin(orbit.yaw) * 5,
+          local.position.y + 4.6 + northView * 3.3,
+          local.position.z - Math.cos(orbit.yaw) * 5,
+        );
+        cameraTarget.set(
+          local.position.x + Math.sin(orbit.yaw) * orbit.distance,
+          local.position.y + Math.sin(orbit.pitch) * orbit.distance,
+          local.position.z + Math.cos(orbit.yaw) * orbit.distance,
+        );
+      }
+      const cameraBlend = 1 - Math.exp(-dt * 3.4);
+      camera.position.lerp(cameraTarget, cameraBlend);
+      cameraAim.lerp(target, cameraBlend);
+      camera.lookAt(cameraAim);
       renderer.render(scene, camera);
       animation = requestAnimationFrame(animate);
     };
+    camera.position.set(0, 15, 44);
     animation = requestAnimationFrame(animate);
 
     return () => {
@@ -897,7 +875,7 @@ export default function MarketScene({
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite || object instanceof THREE.Line) {
           object.geometry?.dispose();
           const material = object.material;
           if (Array.isArray(material)) material.forEach((item) => item.dispose());
@@ -905,7 +883,7 @@ export default function MarketScene({
         }
       });
     };
-  }, [avatar, name, controls, players, onVendor, onNearby, activityRef]);
+  }, [avatar, name, controls, players, onVendor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition]);
 
   return <div ref={mountRef} className="market-canvas" aria-label="A snowy Christmas market you can explore" />;
 }
