@@ -33,6 +33,16 @@ const playlist = [
   { title: "Deck the Halls", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Deck_the_Halls_(USAFB_Concert_Band)_-_abridged.ogg" },
   { title: "We Wish You a Merry Christmas", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Anonimo_-_We_Wish_You_a_Merry_Christmas.ogg" },
 ];
+const prices = [7,12,5,9,8,6,15,5,11,8,10,5];
+type Gift = { id: string; title: string; icon: string };
+const greetings = [
+  "晚上好！我每年都来这里看点灯，树顶那颗星最漂亮。",
+  "你好呀。美国很多圣诞集市会卖热苹果酒和姜饼，闻着味道就能找到摊位。",
+  "你听见铃声了吗？沿着小路走，雪人滑梯就在前面。",
+  "我正挑礼物呢。给朋友送一件，比自己收礼物还开心。",
+  "圣诞树上的灯一亮，这里就像一个会发光的小镇。",
+  "去滑雪场试试吧！慢慢转弯，别撞到松树。",
+];
 
 const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", "Snowbell", "Pinecone"];
 
@@ -63,6 +73,16 @@ export default function MarketExperience() {
   const positionRef = useRef({ x: 0.2, z: 21, facing: 0 });
   const audioRef = useRef<HTMLAudioElement>(null);
   const [trackIndex, setTrackIndex] = useState(0);
+  const [wallet, setWallet] = useState(50);
+  const [gifts, setGifts] = useState<Gift[]>([]);
+  const [bagOpen, setBagOpen] = useState(false);
+  const [nearby, setNearby] = useState<{kind:"ski"|"slide"|"npc"|"vendor";index?:number}|null>(null);
+  const [dialogue, setDialogue] = useState<string|null>(null);
+  const [dialogueStep, setDialogueStep] = useState(0);
+  const [drink, setDrink] = useState(false);
+  const activityRef = useRef<"ski"|"slide"|null>(null);
+  const earnedAtRef = useRef<Record<string,number>>({});
+  const channelRef = useRef<ReturnType<Realtime["channels"]["get"]>|null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -70,6 +90,18 @@ export default function MarketExperience() {
   }, []);
 
   const onVendor = useCallback((index: number) => setVendorIndex(index), []);
+  const onNearby = useCallback((target: {kind:"ski"|"slide"|"npc"|"vendor";index?:number}|null) => setNearby(target), []);
+  useEffect(() => {
+    const saved = window.localStorage.getItem("jj-market-profile");
+    if(saved) try {
+      const profile = JSON.parse(saved) as {wallet?:number;gifts?:Gift[]};
+      if(Number.isFinite(profile.wallet)) setWallet(Math.max(0,Math.min(1000,profile.wallet!)));
+      if(Array.isArray(profile.gifts)) setGifts(profile.gifts.slice(0,100));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    window.localStorage.setItem("jj-market-profile",JSON.stringify({wallet,gifts}));
+  },[wallet,gifts]);
 
   useEffect(() => {
     setNarrow(window.matchMedia("(max-width: 760px)").matches);
@@ -117,6 +149,14 @@ export default function MarketExperience() {
     const authUrl = `/api/ably-token?room=${encodeURIComponent(room)}&clientId=${encodeURIComponent(id)}`;
     const realtime = new Realtime({ authUrl, authMethod: "GET", clientId: id, disconnectedRetryTimeout: 3000 });
     const channel = realtime.channels.get(`market:${room}`);
+    channelRef.current = channel;
+    const giftHandler = (message: {data?:unknown}) => {
+      const data = message.data as {to?:string;item?:Gift;from?:string}|null;
+      if(data?.to!==id || !data.item || typeof data.item.title!=="string") return;
+      setGifts((items)=>[...items,data.item!]);
+      showToast(`${safeNickname(data.from??"朋友")} 送给你一份礼物 🎁`);
+    };
+    channel.subscribe("gift",giftHandler);
     const updatePeers = async () => {
       try {
         const members = await channel.presence.get();
@@ -185,6 +225,8 @@ export default function MarketExperience() {
       window.clearInterval(positionTimer);
       channel.presence.unsubscribe(["enter", "leave", "update", "present"], presenceHandler);
       channel.unsubscribe("walk", moveHandler);
+      channel.unsubscribe("gift",giftHandler);
+      channelRef.current=null;
       void channel.presence.leave().catch(() => {});
       realtime.close();
       playersRef.current.clear();
@@ -218,6 +260,35 @@ export default function MarketExperience() {
     setGuestName(cleaned);
     playerRef.current = { ...playerRef.current, name: cleaned, avatar };
     setJoined(true);
+  };
+  const earn = (key:string, amount:number) => {
+    if(Date.now()-(earnedAtRef.current[key]??0)<60000){showToast("这项活动休息一会儿，还可以去逛别处。");return;}
+    earnedAtRef.current[key]=Date.now();
+    setWallet((value)=>value+amount);
+    showToast(`完成活动，赚到了 $${amount}！`);
+  };
+  const buy = (index:number) => {
+    const shop=vendors[index];
+    const price=prices[index];
+    if(wallet<price){showToast("余额不够，先去体验游乐项目赚一些吧。");return;}
+    setWallet((value)=>value-price);
+    const item={id:makeGuestId(),title:shop.title,icon:shop.icon};
+    setGifts((items)=>[...items,item]);
+    if(index===0) setDrink(true);
+    showToast(`买到${shop.title} · -$${price}`);
+  };
+  const play = (kind:"ski"|"slide") => {
+    activityRef.current=kind;
+    window.setTimeout(()=>earn(kind,kind==="ski"?5:3),4500);
+    showToast(kind==="ski"?"开始滑雪！左右移动，穿过雪道。":"坐稳啦，雪人滑梯出发！");
+  };
+  const sendGift = (gift:Gift,to:string) => {
+    const peer=playersRef.current.get(to);
+    if(!peer || !channelRef.current){showToast("朋友暂时不在线。");return;}
+    void channelRef.current.publish("gift",{to,from:guestName,item:gift}).then(()=>{
+      setGifts((items)=>items.filter((item)=>item.id!==gift.id));
+      showToast(`你把礼物递给了 ${peer.name} 🎁`);
+    }).catch(()=>showToast("赠送未成功，请稍后再试。"));
   };
 
   const shareMarket = async () => {
@@ -255,7 +326,7 @@ export default function MarketExperience() {
   return (
     <main className="market-shell">
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} />}
+      {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} />}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 
@@ -267,6 +338,7 @@ export default function MarketExperience() {
               <span><span className="brand-name">JINGLE JUNCTION</span><span className="brand-sub">A little Christmas market</span></span>
             </div>
             <div className="hud-actions">
+              <button className="hud-pill" onClick={()=>setBagOpen(true)} aria-label="打开钱包和礼物背包">💰 ${wallet} · 🎁 {gifts.length}</button>
               <div className="hud-pill"><i className={`status-dot ${connection === "online" ? "online" : ""}`} />{connection === "online" ? `${onlineCount} 位访客` : connection === "connecting" ? "正在找朋友…" : connection === "full" ? "房间已满" : "单人漫游"}</div>
               <button className="icon-button" aria-label={audioEnabled ? "暂停圣诞音乐" : "播放圣诞音乐"} title={audioEnabled ? `正在播放：${playlist[trackIndex].title}` : "播放圣诞音乐"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
               <button className="icon-button" aria-label="下一首圣诞音乐" title="下一首" onClick={() => setTrackIndex((index) => (index + 1) % playlist.length)}>↠</button>
@@ -283,6 +355,15 @@ export default function MarketExperience() {
           {connection === "offline" && <div className="connection-note">实时房间暂不可用 · 你仍可以先逛一圈</div>}
         </>
       )}
+      {joined && nearby && !vendorIndex && !bagOpen && !dialogue && (
+        <div className="nearby-action">
+          <span>{nearby.kind==="ski"?"雪松滑雪场":nearby.kind==="slide"?"巨型雪人滑梯":nearby.kind==="vendor"?vendors[nearby.index??0].title:"遇见一位集市访客"}</span>
+          <button onClick={()=>nearby.kind==="npc" ? (setDialogueStep(0),setDialogue(greetings[(nearby.index??0)%greetings.length])) : nearby.kind==="vendor" ? setVendorIndex(nearby.index??0) : play(nearby.kind)}>{nearby.kind==="ski"?"开始滑雪 · 赚 $5":nearby.kind==="slide"?"滑下去 · 赚 $3":nearby.kind==="vendor"?"看看摊位":"打个招呼"}</button>
+        </div>
+      )}
+      {dialogue && <div className="vendor-backdrop" onClick={()=>setDialogue(null)}><section className="vendor-card" onClick={(event)=>event.stopPropagation()}><div className="vendor-icon">🧑‍🎄</div><div className="eyebrow">A CONVERSATION</div><h3>集市里的偶遇</h3><p>{dialogue}</p><button className="vendor-action" onClick={()=>{setDialogueStep(dialogueStep+1);setDialogue(dialogueStep===0?"我最喜欢这里的热红酒和手工礼物。继续走会发现滑雪道，偶尔抬头还能看见圣诞老人的雪橇。":"圣诞快乐！希望你今晚找到一件想送给朋友的礼物。");if(dialogueStep>=2){setDialogue(null);earn("talk",2);}}}>{dialogueStep===0?"你最喜欢这里什么？":dialogueStep===1?"还有哪里值得逛？":"谢谢你，圣诞快乐 · 赚 $2"}</button></section></div>}
+      {drink && <div className="drink-action"><span>🍷 热红酒在手</span><button onClick={()=>{setDrink(false);showToast("举杯、轻轻抿一口，肉桂香暖到了心里。");}}>举杯喝一口</button></div>}
+      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">YOUR WINTER WALLET</div><h3>钱包 ${wallet} · 礼物背包</h3><p>滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。</p><div className="gift-list">{gifts.length===0?<p>还没有礼物，去小屋挑一件吧。</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {gift.title}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>送给朋友…</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>朋友上线后可赠送</small>}</div>)}</div></section></div>}
 
       {!joined && (
         <div className="join-backdrop">
@@ -307,7 +388,7 @@ export default function MarketExperience() {
           <section className="vendor-card" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
             <button className="vendor-close" aria-label="关闭摊位介绍" onClick={() => setVendorIndex(null)}>×</button>
             <div className="vendor-icon">{vendors[vendorIndex]?.icon}</div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{vendors[vendorIndex]?.title}</h3><p>{vendors[vendorIndex]?.description}</p>
-            <button className="vendor-action" onClick={() => { setVendorIndex(null); showToast("收下这份圣诞祝福，继续逛逛吧。 🎄"); }}>收下节日祝福</button>
+            <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>购买一份 · ${prices[vendorIndex]}</button>
           </section>
         </div>
       )}
