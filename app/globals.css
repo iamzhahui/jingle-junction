@@ -89,6 +89,8 @@ button { cursor: pointer; }
 .gift-row {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;font:12px Arial,sans-serif;}
 .gift-row select {max-width:160px;color:#fff;background:#273b4b;border:1px solid #687787;border-radius:7px;padding:7px;}
 .gift-row small {color:#b8b2aa;}
+.gift-flight {position:absolute;z-index:14;left:50%;top:40%;transform:translate(-50%,-50%);padding:18px 28px;border-radius:20px;color:#fff1cd;background:rgba(116,44,46,.92);font:26px Georgia,serif;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:gift-pop 1.8s ease-out forwards;}
+@keyframes gift-pop {0%{opacity:0;transform:translate(-50%,25%) scale(.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-130%) scale(.8)}}
 
 @media (max-width: 760px) {
   .nearby-action,.drink-action {max-width:calc(100% - 24px);bottom:148px;white-space:normal;}

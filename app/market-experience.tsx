@@ -80,6 +80,7 @@ export default function MarketExperience() {
   const [dialogue, setDialogue] = useState<string|null>(null);
   const [dialogueStep, setDialogueStep] = useState(0);
   const [drink, setDrink] = useState(false);
+  const [giftFlight, setGiftFlight] = useState("");
   const activityRef = useRef<"ski"|"slide"|null>(null);
   const earnedAtRef = useRef<Record<string,number>>({});
   const channelRef = useRef<ReturnType<Realtime["channels"]["get"]>|null>(null);
@@ -280,13 +281,15 @@ export default function MarketExperience() {
   const play = (kind:"ski"|"slide") => {
     activityRef.current=kind;
     window.setTimeout(()=>earn(kind,kind==="ski"?5:3),4500);
-    showToast(kind==="ski"?"开始滑雪！左右移动，穿过雪道。":"坐稳啦，雪人滑梯出发！");
+    showToast(kind==="ski"?"开始滑雪！用 A / D、方向键或摇杆左右控制。":"坐稳啦，雪人滑梯出发！");
   };
   const sendGift = (gift:Gift,to:string) => {
     const peer=playersRef.current.get(to);
     if(!peer || !channelRef.current){showToast("朋友暂时不在线。");return;}
     void channelRef.current.publish("gift",{to,from:guestName,item:gift}).then(()=>{
       setGifts((items)=>items.filter((item)=>item.id!==gift.id));
+      setGiftFlight(peer.name);
+      window.setTimeout(()=>setGiftFlight(""),1800);
       showToast(`你把礼物递给了 ${peer.name} 🎁`);
     }).catch(()=>showToast("赠送未成功，请稍后再试。"));
   };
@@ -363,6 +366,7 @@ export default function MarketExperience() {
       )}
       {dialogue && <div className="vendor-backdrop" onClick={()=>setDialogue(null)}><section className="vendor-card" onClick={(event)=>event.stopPropagation()}><div className="vendor-icon">🧑‍🎄</div><div className="eyebrow">A CONVERSATION</div><h3>集市里的偶遇</h3><p>{dialogue}</p><button className="vendor-action" onClick={()=>{setDialogueStep(dialogueStep+1);setDialogue(dialogueStep===0?"我最喜欢这里的热红酒和手工礼物。继续走会发现滑雪道，偶尔抬头还能看见圣诞老人的雪橇。":"圣诞快乐！希望你今晚找到一件想送给朋友的礼物。");if(dialogueStep>=2){setDialogue(null);earn("talk",2);}}}>{dialogueStep===0?"你最喜欢这里什么？":dialogueStep===1?"还有哪里值得逛？":"谢谢你，圣诞快乐 · 赚 $2"}</button></section></div>}
       {drink && <div className="drink-action"><span>🍷 热红酒在手</span><button onClick={()=>{setDrink(false);showToast("举杯、轻轻抿一口，肉桂香暖到了心里。");}}>举杯喝一口</button></div>}
+      {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
       {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">YOUR WINTER WALLET</div><h3>钱包 ${wallet} · 礼物背包</h3><p>滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。</p><div className="gift-list">{gifts.length===0?<p>还没有礼物，去小屋挑一件吧。</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {gift.title}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>送给朋友…</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>朋友上线后可赠送</small>}</div>)}</div></section></div>}
 
       {!joined && (

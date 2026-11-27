@@ -607,8 +607,10 @@ export default function MarketScene({
         if (!actionStart) actionStart = now;
         const elapsed = (now-actionStart)/1000;
         if (activityRef.current === "ski") {
-          local.position.set(29+Math.sin(elapsed*5)*2.2,0,-24+elapsed*3.7);
-          local.rotation.z = Math.sin(elapsed*5)*0.18;
+          local.position.x=THREE.MathUtils.clamp(local.position.x+input.x*7*dt,23,35);
+          local.position.z=-24+elapsed*3.7;
+          local.position.y=0;
+          local.rotation.z=-input.x*0.23;
         } else {
           local.position.set(27,Math.max(0,3.2-elapsed*1.2),17+elapsed*2.5);
           local.rotation.x = -0.16;
