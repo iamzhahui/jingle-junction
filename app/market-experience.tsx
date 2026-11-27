@@ -169,7 +169,7 @@ export default function MarketExperience() {
       const data = message.data as {to?:string;item?:Gift;from?:string}|null;
       if(data?.to!==id || !data.item || typeof data.item.title!=="string") return;
       setGifts((items)=>[...items,data.item!]);
-      showToast(`${safeNickname(data.from??"朋友")} 送给你一份礼物 🎁`);
+      showToast(language==="zh"?`${safeNickname(data.from??"朋友")} 送给你一份礼物 🎁`:`${safeNickname(data.from??"A friend")} sent you a gift 🎁`);
     };
     channel.subscribe("gift",giftHandler);
     const updatePeers = async () => {
@@ -219,7 +219,7 @@ export default function MarketExperience() {
     }).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "connection unavailable";
       setConnection("offline");
-      showToast(message.includes("503") || message.includes("not configured") ? "多人房间尚未配置 Ably 密钥，当前可以单人逛集市。" : "暂时连不上集市房间，请稍后再试。");
+      showToast(language==="zh"?(message.includes("503") || message.includes("not configured") ? "多人房间尚未配置 Ably 密钥，当前可以单人逛集市。" : "暂时连不上集市房间，请稍后再试。"):(message.includes("503") || message.includes("not configured") ? "The live room is not configured; enjoy a solo stroll for now." : "The market room is unavailable. Please try again shortly."));
     });
 
     let lastSent = 0;
@@ -277,7 +277,7 @@ export default function MarketExperience() {
     setJoined(true);
   };
   const earn = (key:string, amount:number) => {
-    if(Date.now()-(earnedAtRef.current[key]??0)<60000){showToast("这项活动休息一会儿，还可以去逛别处。");return;}
+    if(Date.now()-(earnedAtRef.current[key]??0)<60000){showToast(language==="zh"?"这项活动休息一会儿，还可以去逛别处。":"Take a short break from this activity and explore elsewhere.");return;}
     earnedAtRef.current[key]=Date.now();
     setWallet((value)=>value+amount);
     showToast(`完成活动，赚到了 $${amount}！`);
@@ -285,27 +285,27 @@ export default function MarketExperience() {
   const buy = (index:number) => {
     const shop=vendors[index];
     const price=prices[index];
-    if(wallet<price){showToast("余额不够，先去体验游乐项目赚一些吧。");return;}
+    if(wallet<price){showToast(language==="zh"?"余额不够，先去体验游乐项目赚一些吧。":"Not enough coins. Try an activity to earn some.");return;}
     setWallet((value)=>value-price);
     const item={id:makeGuestId(),title:shop.title,icon:shop.icon};
     setGifts((items)=>[...items,item]);
     if(index===0) setDrink(true);
-    showToast(`买到${shop.title} · -$${price}`);
+    showToast(language==="zh"?`买到${shop.title} · -$${price}`:`${vendorEnglish[index]} purchased · -$${price}`);
   };
   const play = (kind:"ski"|"slide") => {
     activityRef.current=kind;
     window.setTimeout(()=>earn(kind,kind==="ski"?5:3),4500);
-    showToast(kind==="ski"?"开始滑雪！用 A / D、方向键或摇杆左右控制。":"坐稳啦，雪人滑梯出发！");
+    showToast(kind==="ski"?(language==="zh"?"开始滑雪！用 A / D、方向键或摇杆左右控制。":"Skiing! Steer with A / D, arrow keys, or the joystick."):(language==="zh"?"坐稳啦，雪人滑梯出发！":"Hold tight — down the snowman slide!") );
   };
   const sendGift = (gift:Gift,to:string) => {
     const peer=playersRef.current.get(to);
-    if(!peer || !channelRef.current){showToast("朋友暂时不在线。");return;}
+    if(!peer || !channelRef.current){showToast(language==="zh"?"朋友暂时不在线。":"Your friend is not online right now.");return;}
     void channelRef.current.publish("gift",{to,from:guestName,item:gift}).then(()=>{
       setGifts((items)=>items.filter((item)=>item.id!==gift.id));
       setGiftFlight(peer.name);
       window.setTimeout(()=>setGiftFlight(""),1800);
-      showToast(`你把礼物递给了 ${peer.name} 🎁`);
-    }).catch(()=>showToast("赠送未成功，请稍后再试。"));
+      showToast(language==="zh"?`你把礼物递给了 ${peer.name} 🎁`:`You handed a gift to ${peer.name} 🎁`);
+    }).catch(()=>showToast(language==="zh"?"赠送未成功，请稍后再试。":"Could not send the gift. Please try again."));
   };
 
 
@@ -346,16 +346,16 @@ export default function MarketExperience() {
             <div className="hud-actions">
               <button className="hud-pill" onClick={()=>setBagOpen(true)} aria-label={t.wallet}>💰 ${wallet} · 🎁 {gifts.length}</button>
               <div className="hud-pill"><i className={`status-dot ${connection === "online" ? "online" : ""}`} />{connection === "online" ? `${onlineCount} ${language==="zh"?"位访客":t.statusOnline}` : connection === "connecting" ? (language==="zh"?"正在找朋友…":t.statusConnecting) : connection === "full" ? (language==="zh"?"房间已满":t.statusFull) : (language==="zh"?"单人漫游":t.statusSolo)}</div>
-              <button className="icon-button" aria-label={audioEnabled ? "暂停圣诞音乐" : "播放圣诞音乐"} title={audioEnabled ? `正在播放：${playlist[trackIndex].title}` : "播放圣诞音乐"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
+              <button className="icon-button" aria-label={language==="zh"?(audioEnabled?"暂停圣诞音乐":"播放圣诞音乐"):(audioEnabled?"Pause Christmas music":"Play Christmas music")} title={audioEnabled?(language==="zh"?`正在播放：${playlist[trackIndex].title}`:`Now playing: ${playlist[trackIndex].title}`):(language==="zh"?"播放圣诞音乐":"Play Christmas music")} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
 
-              <button className="icon-button zoom-button" aria-label="缩小视角" title="缩小" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: 3 }))}>−</button>
-              <button className="icon-button zoom-button" aria-label="放大视角" title="放大" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: -3 }))}>＋</button>
+              <button className="icon-button zoom-button" aria-label={language==="zh"?"缩小视角":"Zoom out"} title={language==="zh"?"缩小":"Zoom out"} onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: 3 }))}>−</button>
+              <button className="icon-button zoom-button" aria-label={language==="zh"?"放大视角":"Zoom in"} title={language==="zh"?"放大":"Zoom in"} onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: -3 }))}>＋</button>
               <button className="icon-button lang-button" aria-label="切换语言" onClick={()=>setLanguage(language==="zh"?"en":"zh")}>{t.language}</button>
-              <button className="icon-button" aria-label="更换角色" title="更换角色" onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
+              <button className="icon-button" aria-label={language==="zh"?"更换角色":"Change character"} title={language==="zh"?"更换角色":"Change character"} onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
             </div>
           </header>
           <div className="bottom-hud">
-            <div className="market-card"><span className="eyebrow">{language==="zh"?"TONIGHT AT THE SQUARE":"TONIGHT AT THE SQUARE"}</span><h2>{room === "main-square" ? t.title : `${language==="zh"?"集市小屋":"Market Cabin"} ${room.slice(-2)}`}</h2><p>{t.subtitle}</p></div>
+            <div className="market-card"><span className="eyebrow">{language==="zh"?"今夜 · 集市广场":"TONIGHT AT THE SQUARE"}</span><h2>{room === "main-square" ? t.title : `${language==="zh"?"集市小屋":"Market Cabin"} ${room.slice(-2)}`}</h2><p>{t.subtitle}</p></div>
             <div className="control-hint">{t.move}</div>
             {connection === "online" && <div className="online-stack"><div className="online-avatars"><span>🎅</span><span>🧝</span><span>🧣</span></div><span>{language==="zh"?"和朋友一起过节":"Celebrate with friends"}</span></div>}
           </div>
@@ -369,7 +369,7 @@ export default function MarketExperience() {
       )}
       {dialogue && <section className="dialogue-card game-dialogue" aria-label={t.conversation}>
         <button className="dialogue-end" aria-label={t.close} onClick={()=>setDialogue(null)}>×</button>
-        <div className="eyebrow">{t.conversation}</div><h3>{t.npc}</h3>
+        <div className="eyebrow">{t.conversation}</div><h3>{nearby?.kind==="vendor"&&nearby.index!==undefined?(language==="zh"?vendors[nearby.index]?.title:vendorEnglish[nearby.index]):t.npc}</h3>
         <div className={`dialogue-line ${dialogueStep===1?"self-line":""}`}>
           {dialogueStep!==1 && <div className="dialogue-portrait" style={portraitStyle((nearby?.index??0)%6)} />}
           <p className="speech-bubble">{dialogueStep===1?(language==="zh"?"你好呀，我想听听这里有什么有趣的地方。":"Hi! What should I explore around here?"):dialogue}</p>
@@ -379,7 +379,7 @@ export default function MarketExperience() {
       </section>}
       {drink && <div className="drink-action"><span>🍷 {language==="zh"?"热红酒在手":"Mulled wine in hand"}</span><button onClick={()=>{setDrink(false);showToast(language==="zh"?"举杯、轻轻抿一口，肉桂香暖到了心里。":"You raise your cup and savor the cinnamon warmth.");}}>{language==="zh"?"举杯喝一口":"Take a sip"}</button></div>}
       {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
-      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"YOUR WINTER WALLET":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
+      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
       {!joined && (
         <div className="join-backdrop">
@@ -402,7 +402,7 @@ export default function MarketExperience() {
       {vendorIndex !== null && (
         <section className="dialogue-card game-dialogue vendor-game-dialogue" role="dialog" aria-modal="false">
           <button className="dialogue-end" aria-label={t.close} onClick={() => setVendorIndex(null)}>×</button>
-          <div className="dialogue-line"><div className="dialogue-portrait" style={portraitStyle((vendorIndex+1)%6)} /><div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{(language==="zh"?vendors[vendorIndex]?.title:vendorEnglish[vendorIndex])}</h3><p className="dialogue-role">{t.seller}</p></div></div>
+          <div className="dialogue-line"><div className="dialogue-portrait" style={portraitStyle((vendorIndex+1)%6)} /><div><div className="eyebrow">{language==="zh"?"集市小站":"A LITTLE MARKET STOP"}</div><h3>{(language==="zh"?vendors[vendorIndex]?.title:vendorEnglish[vendorIndex])}</h3><p className="dialogue-role">{t.seller}</p></div></div>
           <p className="speech-bubble vendor-speech">{(language==="zh"?vendors[vendorIndex]?.description:descriptionEnglish[vendorIndex])}</p>
           <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>{t.buy} · ${prices[vendorIndex]}</button>
         </section>
