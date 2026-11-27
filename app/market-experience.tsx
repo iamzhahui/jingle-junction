@@ -43,6 +43,11 @@ const greetings = [
   "圣诞树上的灯一亮，这里就像一个会发光的小镇。",
   "去滑雪场试试吧！慢慢转弯，别撞到松树。",
 ];
+function portraitStyle(index: number) {
+  return {
+    backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 100}%`,
+  } as React.CSSProperties;
+}
 
 const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", "Snowbell", "Pinecone"];
 
@@ -346,6 +351,8 @@ export default function MarketExperience() {
               <button className="icon-button" aria-label={audioEnabled ? "暂停圣诞音乐" : "播放圣诞音乐"} title={audioEnabled ? `正在播放：${playlist[trackIndex].title}` : "播放圣诞音乐"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
               <button className="icon-button" aria-label="下一首圣诞音乐" title="下一首" onClick={() => setTrackIndex((index) => (index + 1) % playlist.length)}>↠</button>
               <button className="icon-button" aria-label="分享集市" title="分享" onClick={() => void shareMarket()}>↗</button>
+              <button className="icon-button zoom-button" aria-label="缩小视角" title="缩小" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: 3 }))}>−</button>
+              <button className="icon-button zoom-button" aria-label="放大视角" title="放大" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: -3 }))}>＋</button>
               <button className="icon-button" aria-label="更换角色" title="更换角色" onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
             </div>
           </header>
@@ -364,7 +371,7 @@ export default function MarketExperience() {
           <button onClick={()=>nearby.kind==="npc" ? (setDialogueStep(0),setDialogue(greetings[(nearby.index??0)%greetings.length])) : nearby.kind==="vendor" ? setVendorIndex(nearby.index??0) : play(nearby.kind)}>{nearby.kind==="ski"?"开始滑雪 · 赚 $5":nearby.kind==="slide"?"滑下去 · 赚 $3":nearby.kind==="vendor"?"看看摊位":"打个招呼"}</button>
         </div>
       )}
-      {dialogue && <div className="vendor-backdrop" onClick={()=>setDialogue(null)}><section className="vendor-card" onClick={(event)=>event.stopPropagation()}><div className="vendor-icon">🧑‍🎄</div><div className="eyebrow">A CONVERSATION</div><h3>集市里的偶遇</h3><p>{dialogue}</p><button className="vendor-action" onClick={()=>{setDialogueStep(dialogueStep+1);setDialogue(dialogueStep===0?"我最喜欢这里的热红酒和手工礼物。继续走会发现滑雪道，偶尔抬头还能看见圣诞老人的雪橇。":"圣诞快乐！希望你今晚找到一件想送给朋友的礼物。");if(dialogueStep>=2){setDialogue(null);earn("talk",2);}}}>{dialogueStep===0?"你最喜欢这里什么？":dialogueStep===1?"还有哪里值得逛？":"谢谢你，圣诞快乐 · 赚 $2"}</button></section></div>}
+      {dialogue && <div className="dialogue-backdrop" onClick={()=>setDialogue(null)}><section className="dialogue-card" onClick={(event)=>event.stopPropagation()}><button className="dialogue-end" onClick={()=>setDialogue(null)}>结束对话 ×</button><div className="dialogue-speaker"><div className="dialogue-portrait" style={portraitStyle((nearby?.index??0)%6)} /><div><div className="eyebrow">A CONVERSATION</div><h3>集市里的偶遇</h3></div></div><div className="speech-bubble">{dialogue}</div><div className="dialogue-self"><div className="speech-bubble self-bubble">{dialogueStep===0?"你好呀，我想听听这里有什么有趣的地方。":"谢谢你的推荐，圣诞快乐！"}</div><div className="dialogue-portrait self-portrait" style={portraitStyle(5)} /></div><button className="vendor-action" onClick={()=>{setDialogueStep(dialogueStep+1);setDialogue(dialogueStep===0?"我最喜欢这里的热红酒和手工礼物。继续走会发现滑雪道，偶尔抬头还能看见圣诞老人的雪橇。":"圣诞快乐！希望你今晚找到一件想送给朋友的礼物。");if(dialogueStep>=2){setDialogue(null);earn("talk",2);}}}>{dialogueStep===0?"继续聊聊":dialogueStep===1?"再问一句":"结束并领取 $2"}</button></section></div>}
       {drink && <div className="drink-action"><span>🍷 热红酒在手</span><button onClick={()=>{setDrink(false);showToast("举杯、轻轻抿一口，肉桂香暖到了心里。");}}>举杯喝一口</button></div>}
       {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
       {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">YOUR WINTER WALLET</div><h3>钱包 ${wallet} · 礼物背包</h3><p>滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。</p><div className="gift-list">{gifts.length===0?<p>还没有礼物，去小屋挑一件吧。</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {gift.title}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>送给朋友…</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>朋友上线后可赠送</small>}</div>)}</div></section></div>}
@@ -389,9 +396,10 @@ export default function MarketExperience() {
 
       {vendorIndex !== null && (
         <div className="vendor-backdrop" onClick={() => setVendorIndex(null)}>
-          <section className="vendor-card" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+          <section className="dialogue-card vendor-dialogue-card" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
             <button className="vendor-close" aria-label="关闭摊位介绍" onClick={() => setVendorIndex(null)}>×</button>
-            <div className="vendor-icon">{vendors[vendorIndex]?.icon}</div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{vendors[vendorIndex]?.title}</h3><p>{vendors[vendorIndex]?.description}</p>
+            <div className="dialogue-speaker"><div className="dialogue-portrait" style={portraitStyle(vendorIndex % 6)} /><div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{vendors[vendorIndex]?.title}</h3><p className="dialogue-role">摊主 · 欢迎来到我的小屋</p></div></div>
+            <div className="speech-bubble">你好呀！{vendors[vendorIndex]?.description}</div>
             <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>购买一份 · ${prices[vendorIndex]}</button>
           </section>
         </div>

@@ -568,8 +568,13 @@ export default function MarketScene({
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const orbit = { yaw: 0.64, pitch: 0.82, distance: 22, dragging: false, x: 0, y: 0 };
     const destination = new THREE.Vector3(local.position.x, 0, local.position.z);
     const onPointerDown = (event: PointerEvent) => {
+      orbit.dragging = true;
+      orbit.x = event.clientX;
+      orbit.y = event.clientY;
+      renderer.domElement.setPointerCapture(event.pointerId);
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -582,7 +587,30 @@ export default function MarketScene({
       const groundHit = raycaster.intersectObjects([snow, rink], false)[0];
       if (groundHit) destination.copy(groundHit.point);
     };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!orbit.dragging) return;
+      const dx = event.clientX - orbit.x;
+      const dy = event.clientY - orbit.y;
+      orbit.x = event.clientX;
+      orbit.y = event.clientY;
+      orbit.yaw -= dx * 0.008;
+      orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + dy * 0.006, 0.42, 1.28);
+    };
+    const onPointerUp = () => { orbit.dragging = false; };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      orbit.distance = THREE.MathUtils.clamp(orbit.distance + event.deltaY * 0.018, 12, 42);
+    };
+    const onZoom = (event: Event) => {
+      const delta = (event as CustomEvent<number>).detail;
+      orbit.distance = THREE.MathUtils.clamp(orbit.distance + delta, 12, 42);
+    };
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("jj-zoom", onZoom);
 
     const resize = () => {
       if (!mount) return;
@@ -672,7 +700,15 @@ export default function MarketScene({
       });
 
       actors.forEach((actor, id) => {
-        actor.position.y = Math.sin(now * 0.0026 + actor.userData.phase) * (id === "self" ? 0.035 : 0.025);
+        actor.position.y = 0;
+        if (id.startsWith("npc-")) {
+          const home = npcPositions[Number(id.slice(4))];
+          if (home) {
+            actor.position.x = home[0] + Math.sin(now * 0.00024 + actor.userData.phase) * 1.4;
+            actor.position.z = home[1] + Math.cos(now * 0.00019 + actor.userData.phase) * 1.1;
+            actor.rotation.y = Math.atan2(Math.cos(now * 0.00019 + actor.userData.phase), Math.sin(now * 0.00024 + actor.userData.phase));
+          }
+        }
       });
       const points = snowGeometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < snowCount; i++) {
@@ -696,7 +732,11 @@ export default function MarketScene({
       sleigh.position.y=19+Math.sin(now*0.0007)*1.1;
 
       target.set(local.position.x, 0, local.position.z);
-      const cameraTarget = new THREE.Vector3(local.position.x + 9, 10, local.position.z + 11);
+      const cameraTarget = new THREE.Vector3(
+        local.position.x + Math.sin(orbit.yaw) * orbit.distance,
+        local.position.y + Math.sin(orbit.pitch) * orbit.distance,
+        local.position.z + Math.cos(orbit.yaw) * orbit.distance,
+      );
       camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 2.8));
       camera.lookAt(target);
       renderer.render(scene, camera);
@@ -708,6 +748,11 @@ export default function MarketScene({
       cancelAnimationFrame(animation);
       window.removeEventListener("resize", resize);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      window.removeEventListener("jj-zoom", onZoom);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       scene.traverse((object) => {
