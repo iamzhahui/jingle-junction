@@ -52,17 +52,20 @@ function makeAvatar(avatar: AvatarId, name: string) {
   legs.position.set(0, 0.14, 0);
   group.add(legs);
   legs.visible = false;
+  const walkParts: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 4, 8), mat(palette.coat));
     sleeve.position.set(side * 0.34, 0.67, 0);
     sleeve.rotation.z = side * -0.32;
     group.add(sleeve);
+    walkParts.push(sleeve);
     const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), mat(palette.trim));
     mitten.position.set(side * 0.43, 0.37, 0.02);
     group.add(mitten);
     const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.34), mat(0x332f36));
     boot.position.set(side * 0.15, 0.11, 0.08);
     group.add(boot);
+    walkParts.push(boot);
     const ski = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.07,1.18),mat(side<0?0x315e72:0xb44843));
     ski.position.set(side*0.15,0.025,0.42); ski.visible=false; group.add(ski);
     if(side<0) group.userData.skiBoards=[];
@@ -194,7 +197,7 @@ function makeAvatar(avatar: AvatarId, name: string) {
   group.add(label);
   group.userData.baseY = 0;
   group.userData.phase = Math.random() * Math.PI * 2;
-  group.userData.walkParts = group.children.filter((part) => part instanceof THREE.Mesh && (part.geometry instanceof THREE.CapsuleGeometry || part.geometry instanceof THREE.BoxGeometry) && part.position.y < 0.8);
+  group.userData.walkParts = walkParts;
   return group;
 }
 
@@ -614,6 +617,8 @@ export default function MarketScene({
     npcPositions.forEach(([x, z], i) => {
       const guest = makeAvatar(remotePool[i % remotePool.length], ["Merry", "Noel", "Pinecone", "Jules", "Peppermint", "Sunny", "Cocoa", "Juniper", "Cookie", "Winter", "Jingle", "Bluebell"][i]);
       guest.position.set(x, 0, z);
+      guest.userData.walkTarget = new THREE.Vector3(x,0,z);
+      guest.userData.walkWaitUntil = performance.now() + Math.random()*1200;
       guest.rotation.y = Math.random() * Math.PI * 2;
       scene.add(guest);
       actors.set(`npc-${i}`, guest);
@@ -757,15 +762,24 @@ export default function MarketScene({
       });
 
       actors.forEach((actor, id) => {
-        actor.position.y = 0;
+        if (id !== "self") actor.position.y = 0;
         if (id.startsWith("npc-")) {
           const home = npcPositions[Number(id.slice(4))];
           if (home) {
-            actor.position.x = home[0] + Math.sin(now * 0.00024 + actor.userData.phase) * 1.4;
-            actor.position.z = home[1] + Math.cos(now * 0.00019 + actor.userData.phase) * 1.1;
-            actor.rotation.y = Math.atan2(Math.cos(now * 0.00019 + actor.userData.phase), Math.sin(now * 0.00024 + actor.userData.phase));
-            const stride = Math.sin(now * 0.006 + actor.userData.phase);
-            (actor.userData.walkParts as THREE.Object3D[] | undefined)?.forEach((part, index) => { part.rotation.x = stride * (index % 2 ? -0.28 : 0.28); });
+            let walkTarget = actor.userData.walkTarget as THREE.Vector3 | undefined;
+            if (!walkTarget) { walkTarget = new THREE.Vector3(home[0],0,home[1]); actor.userData.walkTarget = walkTarget; }
+            let dx = walkTarget.x-actor.position.x, dz = walkTarget.z-actor.position.z;
+            let distance = Math.hypot(dx,dz);
+            if(distance<.2 && now>(actor.userData.walkWaitUntil??0)) {
+              const angle=Math.random()*Math.PI*2, radius=1.2+Math.random()*2.1;
+              walkTarget.set(THREE.MathUtils.clamp(home[0]+Math.cos(angle)*radius,-13,13),0,THREE.MathUtils.clamp(home[1]+Math.sin(angle)*radius,-14,14));
+              actor.userData.walkWaitUntil=now+450+Math.random()*1300;
+              dx=walkTarget.x-actor.position.x; dz=walkTarget.z-actor.position.z; distance=Math.hypot(dx,dz);
+            }
+            const walking=distance>.2 && now>(actor.userData.walkWaitUntil??0);
+            if(walking){const step=Math.min(distance,.62*dt);actor.position.x+=dx/distance*step;actor.position.z+=dz/distance*step;actor.rotation.y=Math.atan2(dx,dz);}
+            const stride=walking?Math.sin(now*.008+actor.userData.phase):0;
+            (actor.userData.walkParts as THREE.Object3D[] | undefined)?.forEach((part,index)=>{part.rotation.x=stride*(index%2?-.34:.34);});
           }
         }
       });
