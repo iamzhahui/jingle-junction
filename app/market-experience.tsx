@@ -20,6 +20,18 @@ const vendors = [
   { title: "冬日毛线铺", icon: "🧤", description: "厚厚的格纹围巾、针织帽和手套。摊主正在给一条红围巾织上最后一颗小星星。" },
   { title: "圣诞装饰店", icon: "🔔", description: "玻璃彩球、木头星星和会轻轻响的银铃。挑一件挂在树上，让它成为今晚的纪念。" },
   { title: "烤椒盐卷饼", icon: "🥨", description: "金黄的大椒盐卷饼、烤坚果和热汤。香气从摊棚里飘出来，把人一路引到这里。" },
+  { title: "木玩具工坊", icon: "🧸", description: "木马、发条小火车和手工玩偶摆满了柜台。" },
+  { title: "糖苹果小屋", icon: "🍎", description: "红糖衣苹果在灯下闪闪发亮，旁边还有肉桂糖和烤棉花糖。" },
+  { title: "冬夜故事书店", icon: "📚", description: "翻开一本关于雪国和驯鹿的故事，壁炉边的椅子正等着你。" },
+  { title: "香氛蜡烛铺", icon: "🕯️", description: "松针、橙皮和香草味的蜡烛把整条街都染上节日香气。" },
+  { title: "雪花玻璃球", icon: "❄️", description: "轻轻摇晃玻璃球，一座小小的冬日城市就开始下雪。" },
+  { title: "热栗子与坚果", icon: "🌰", description: "纸袋里装着刚烤好的栗子，暖暖的，适合边走边吃。" },
+];
+
+const playlist = [
+  { title: "Jingle Bells", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/JingleBells-Instrumental-.ogg" },
+  { title: "Deck the Halls", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Deck_the_Halls_(USAFB_Concert_Band)_-_abridged.ogg" },
+  { title: "We Wish You a Merry Christmas", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Anonimo_-_We_Wish_You_a_Merry_Christmas.ogg" },
 ];
 
 const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", "Snowbell", "Pinecone"];
@@ -48,9 +60,9 @@ export default function MarketExperience() {
   const moveRef = useRef({ x: 0, z: 0 });
   const playerRef = useRef<PlayerState>({ id: "self", name: "", avatar: "visitor", x: 0.2, z: 3.3, facing: 0 });
   const playersRef = useRef<Map<string, PlayerState>>(new Map());
-  const positionRef = useRef({ x: 0.2, z: 3.3, facing: 0 });
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const audioTimerRef = useRef<number | null>(null);
+  const positionRef = useRef({ x: 0.2, z: 21, facing: 0 });
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [trackIndex, setTrackIndex] = useState(0);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -138,7 +150,7 @@ export default function MarketExperience() {
       current.facing = Number.isFinite(payload.facing) ? Number(payload.facing) : current.facing;
     };
 
-    channel.presence.subscribe(["enter", "leave", "update", "present", "sync"], presenceHandler);
+    channel.presence.subscribe(["enter", "leave", "update", "present"], presenceHandler);
     channel.subscribe("walk", moveHandler);
     channel.attach().then(async () => {
       const members = await channel.presence.get();
@@ -171,7 +183,7 @@ export default function MarketExperience() {
 
     return () => {
       window.clearInterval(positionTimer);
-      channel.presence.unsubscribe(["enter", "leave", "update", "present", "sync"], presenceHandler);
+      channel.presence.unsubscribe(["enter", "leave", "update", "present"], presenceHandler);
       channel.unsubscribe("walk", moveHandler);
       void channel.presence.leave().catch(() => {});
       realtime.close();
@@ -185,8 +197,8 @@ export default function MarketExperience() {
     const id = window.setInterval(() => {
       const input = moveRef.current;
       if (Math.hypot(input.x, input.z) < 0.05) return;
-      positionRef.current.x = Math.max(-10.5, Math.min(10.5, positionRef.current.x + input.x * 0.12));
-      positionRef.current.z = Math.max(-11, Math.min(13, positionRef.current.z + input.z * 0.12));
+      positionRef.current.x = Math.max(-27, Math.min(27, positionRef.current.x + input.x * 0.12));
+      positionRef.current.z = Math.max(-30, Math.min(31, positionRef.current.z + input.z * 0.12));
       positionRef.current.facing = Math.atan2(input.x, input.z);
       playerRef.current = { ...playerRef.current, x: positionRef.current.x, z: positionRef.current.z, facing: positionRef.current.facing };
     }, 40);
@@ -194,37 +206,11 @@ export default function MarketExperience() {
   }, [joined]);
 
   useEffect(() => {
-    if (!audioEnabled) {
-      if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
-      audioTimerRef.current = null;
-      void audioContextRef.current?.suspend();
-      return;
-    }
-    const AudioCtx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const context = audioContextRef.current ?? new AudioCtx();
-    audioContextRef.current = context;
-    void context.resume();
-    const bell = () => {
-      if (context.state !== "running") return;
-      const osc = context.createOscillator();
-      const gain = context.createGain();
-      osc.type = "sine";
-      osc.frequency.value = [659.25, 783.99, 987.77, 783.99][Math.floor(Math.random() * 4)];
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.045, context.currentTime + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.4);
-      osc.connect(gain).connect(context.destination);
-      osc.start();
-      osc.stop(context.currentTime + 1.5);
-    };
-    bell();
-    audioTimerRef.current = window.setInterval(bell, 6400);
-    return () => {
-      if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
-      audioTimerRef.current = null;
-    };
-  }, [audioEnabled]);
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audioEnabled) void audio.play().catch(() => setAudioEnabled(false));
+    else audio.pause();
+  }, [audioEnabled, trackIndex]);
 
   const enterMarket = () => {
     const cleaned = safeNickname(nickname) || nicknames[Math.floor(Math.random() * nicknames.length)];
@@ -268,6 +254,7 @@ export default function MarketExperience() {
 
   return (
     <main className="market-shell">
+      <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
       {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} />}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
@@ -281,13 +268,14 @@ export default function MarketExperience() {
             </div>
             <div className="hud-actions">
               <div className="hud-pill"><i className={`status-dot ${connection === "online" ? "online" : ""}`} />{connection === "online" ? `${onlineCount} 位访客` : connection === "connecting" ? "正在找朋友…" : connection === "full" ? "房间已满" : "单人漫游"}</div>
-              <button className="icon-button" aria-label={audioEnabled ? "关闭铃声" : "打开铃声"} title={audioEnabled ? "关闭铃声" : "打开铃声"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
+              <button className="icon-button" aria-label={audioEnabled ? "暂停圣诞音乐" : "播放圣诞音乐"} title={audioEnabled ? `正在播放：${playlist[trackIndex].title}` : "播放圣诞音乐"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
+              <button className="icon-button" aria-label="下一首圣诞音乐" title="下一首" onClick={() => setTrackIndex((index) => (index + 1) % playlist.length)}>↠</button>
               <button className="icon-button" aria-label="分享集市" title="分享" onClick={() => void shareMarket()}>↗</button>
               <button className="icon-button" aria-label="更换角色" title="更换角色" onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
             </div>
           </header>
           <div className="bottom-hud">
-            <div className="market-card"><span className="eyebrow">TONIGHT AT THE SQUARE</span><h2>{room === "main-square" ? "圣诞树下的主广场" : `集市小屋 ${room.slice(-2)}`}</h2><p>六间小屋 · 飘雪 · 热可可</p></div>
+            <div className="market-card"><span className="eyebrow">TONIGHT AT THE SQUARE</span><h2>{room === "main-square" ? "圣诞树下的主广场" : `集市小屋 ${room.slice(-2)}`}</h2><p>十二间小屋 · 冰场 · 冬夜音乐</p></div>
             <div className="control-hint">W A S D / 方向键移动 · 点击摊位逛逛</div>
             {connection === "online" && <div className="online-stack"><div className="online-avatars"><span>🎅</span><span>🧝</span><span>🧣</span></div><span>和朋友一起过节</span></div>}
           </div>

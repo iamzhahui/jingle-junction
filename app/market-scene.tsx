@@ -51,6 +51,35 @@ function makeAvatar(avatar: AvatarId, name: string) {
   const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.28, 7), mat(0x443e3c));
   legs.position.set(0, 0.14, 0);
   group.add(legs);
+  legs.visible = false;
+  for (const side of [-1, 1]) {
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 4, 8), mat(palette.coat));
+    sleeve.position.set(side * 0.34, 0.67, 0);
+    sleeve.rotation.z = side * -0.32;
+    group.add(sleeve);
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), mat(palette.trim));
+    mitten.position.set(side * 0.43, 0.37, 0.02);
+    group.add(mitten);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.34), mat(0x332f36));
+    boot.position.set(side * 0.15, 0.11, 0.08);
+    group.add(boot);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), mat(0x352f35));
+    eye.position.set(side * 0.105, 1.15, 0.263);
+    group.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0xd58c84));
+    cheek.position.set(side * 0.18, 1.08, 0.226);
+    group.add(cheek);
+  }
+  const coatHem = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.41, 0.19, 12), mat(palette.trim));
+  coatHem.position.y = 0.26;
+  group.add(coatHem);
+  const noseFace = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(avatar === "snowman" ? 0xe58b43 : palette.skin));
+  noseFace.position.set(0, 1.09, 0.29);
+  group.add(noseFace);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 6, 16), mat(palette.trim));
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 0.94;
+  group.add(collar);
 
   if (avatar === "reindeer") {
     for (const side of [-1, 1]) {
@@ -68,6 +97,14 @@ function makeAvatar(avatar: AvatarId, name: string) {
     group.add(nose);
   }
   if (avatar === "snowman") {
+    body.visible = false;
+    coatHem.visible = false;
+    scarf.visible = false;
+    for (const [radius, y] of [[0.38, 0.42], [0.3, 0.83]]) {
+      const snowBall = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 12), mat(0xf2f0e7));
+      snowBall.position.y = y;
+      group.add(snowBall);
+    }
     const button = mat(0x394d57);
     for (const y of [0.44, 0.62, 0.8]) {
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), button);
@@ -80,6 +117,10 @@ function makeAvatar(avatar: AvatarId, name: string) {
     group.add(carrot);
   }
   if (avatar === "gingerbread") {
+    body.scale.set(1.25, 0.9, 0.82);
+    hat.visible = false;
+    hatBase.visible = false;
+    pom.visible = false;
     const icing = mat(0xf1e3c7);
     for (const x of [-0.1, 0.1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), mat(0x3a302c));
@@ -95,6 +136,14 @@ function makeAvatar(avatar: AvatarId, name: string) {
     beard.scale.set(1, 0.7, 0.65);
     beard.position.set(0, 1.02, 0.19);
     group.add(beard);
+  }
+  if (avatar === "elf") {
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 8), mat(palette.skin));
+      ear.position.set(side * 0.29, 1.15, 0);
+      ear.rotation.z = side * -Math.PI / 2;
+      group.add(ear);
+    }
   }
 
   const canvas = document.createElement("canvas");
@@ -123,21 +172,24 @@ function makeAvatar(avatar: AvatarId, name: string) {
 }
 
 function buildTree(scene: THREE.Scene, x: number, z: number) {
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.45, 24), mat(0xe7dfcd));
+  pedestal.position.set(x, 0.2, z);
+  scene.add(pedestal);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.34, 1.1, 8), mat(0x704a37));
   trunk.position.set(x, 0.54, z);
   trunk.castShadow = true;
   scene.add(trunk);
   const greens = [0x255244, 0x2c604d, 0x34705a];
-  for (let layer = 0; layer < 4; layer++) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.65 - layer * 0.29, 1.9, 9), mat(greens[layer % greens.length]));
-    cone.position.set(x, 1.45 + layer * 0.86, z);
+  for (let layer = 0; layer < 7; layer++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.5 - layer * 0.29, 2.4, 14), mat(greens[layer % greens.length]));
+    cone.position.set(x, 1.7 + layer * 0.81, z);
     cone.castShadow = true;
     scene.add(cone);
   }
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 180; i++) {
     const angle = i * 2.399;
-    const y = 0.9 + (i / 55) * 3.6;
-    const radius = 1.58 * (1 - (y - 0.9) / 4.4) + 0.12;
+    const y = 1.15 + (i / 180) * 6.0;
+    const radius = 2.35 * (1 - (y - 1.15) / 6.9) + 0.12;
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), new THREE.MeshStandardMaterial({
       color: i % 3 === 0 ? 0xe9bd62 : i % 3 === 1 ? 0xc64d45 : 0xf6e6bf,
       emissive: i % 3 === 0 ? 0x9c6827 : i % 3 === 1 ? 0x76211f : 0x887248,
@@ -147,24 +199,34 @@ function buildTree(scene: THREE.Scene, x: number, z: number) {
     bulb.position.set(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
     scene.add(bulb);
   }
+  for (let i = 0; i < 75; i++) {
+    const t = i / 75;
+    const angle = t * Math.PI * 18;
+    const y = 1.3 + t * 5.9;
+    const radius = 2.45 * (1 - t * 0.9);
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffdf91 }));
+    bead.position.set(x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius);
+    scene.add(bead);
+  }
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xc8892c, emissiveIntensity: 1.8, metalness: 0.3 }));
-  star.position.set(x, 5.15, z);
+  star.position.set(x, 7.25, z);
   scene.add(star);
   const halo = new THREE.PointLight(0xffc56e, 42, 12, 1.8);
-  halo.position.set(x, 3.4, z + 1);
+  halo.position.set(x, 5.1, z + 1);
   scene.add(halo);
-  for (let i = 0; i < 8; i++) {
-    const gift = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.55), mat([0xb7423d, 0xe1bd70, 0x476958][i % 3]));
-    gift.position.set(x + Math.sin(i * 1.1) * 1.7, 0.24, z + Math.cos(i * 1.1) * 1.7);
+  for (let i = 0; i < 20; i++) {
+    const gift = new THREE.Mesh(new THREE.BoxGeometry(0.45 + i % 3 * 0.13, 0.38 + i % 2 * 0.14, 0.48), mat([0xb7423d, 0xe1bd70, 0x476958][i % 3]));
+    gift.position.set(x + Math.sin(i * 1.1) * (1.1 + i % 3 * 0.45), 0.5, z + Math.cos(i * 1.1) * (1.1 + i % 3 * 0.45));
     gift.rotation.y = i * 0.55;
     gift.castShadow = true;
     scene.add(gift);
   }
 }
 
-function buildStall(scene: THREE.Scene, x: number, z: number, title: string, color: number, index: number, onClick: (index: number) => void, hitTargets: THREE.Object3D[]) {
+function buildStall(scene: THREE.Scene, x: number, z: number, title: string, color: number, index: number, onClick: (index: number) => void, hitTargets: THREE.Object3D[], facing = 0) {
   const stall = new THREE.Group();
   stall.position.set(x, 0, z);
+  stall.rotation.y = facing;
   const wood = mat(0x815b43);
   const darkWood = mat(0x624532);
   const counter = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.05, 1.25), wood);
@@ -211,6 +273,36 @@ function buildStall(scene: THREE.Scene, x: number, z: number, title: string, col
   const lantern = new THREE.PointLight(0xffbc6b, 12, 4, 2);
   lantern.position.set(0, 2.3, 0.7);
   stall.add(lantern);
+  const goods = new THREE.Group();
+  goods.position.set(0, 1.22, 0.33);
+  const palette = [0xb7433c, 0xe2b968, 0x3f795d, 0xefe1bf, 0x7e503b];
+  for (let item = 0; item < 9; item++) {
+    const px = -1.05 + (item % 5) * 0.5;
+    const pz = (Math.floor(item / 5) - 0.5) * 0.37;
+    let product: THREE.Mesh;
+    if (index % 4 === 0) product = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 0.22, 10), mat(palette[item % palette.length]));
+    else if (index % 4 === 1) product = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.23, 0.23), mat(palette[item % palette.length]));
+    else if (index % 4 === 2) product = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 9), mat(palette[item % palette.length]));
+    else product = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 10), mat(palette[item % palette.length]));
+    product.position.set(px, 0.14, pz);
+    goods.add(product);
+    if (index % 4 === 1) {
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.25, 0.235), mat(0xf4dfb6));
+      ribbon.position.copy(product.position);
+      goods.add(ribbon);
+    }
+  }
+  stall.add(goods);
+  for (let i = 0; i < 9; i++) {
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffda86 : 0xe76e51 }));
+    light.position.set(-1.35 + i * 0.34, 2.79, 0.88);
+    stall.add(light);
+  }
+  for (const side of [-1, 1]) {
+    const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 6, 16), mat(0x356946));
+    wreath.position.set(side * 1.22, 1.9, 0.47);
+    stall.add(wreath);
+  }
 
   const hit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 2.0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
   hit.position.y = 1.55;
@@ -237,6 +329,43 @@ function buildPine(scene: THREE.Scene, x: number, z: number, scale = 1) {
   scene.add(pine);
 }
 
+function buildStreetLamp(scene: THREE.Scene, x: number, z: number) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 4.3, 8), mat(0x31463e));
+  pole.position.set(x, 2.15, z);
+  scene.add(pole);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffdfa7, emissive: 0xffc56c, emissiveIntensity: 2 }));
+  lamp.position.set(x, 4.34, z);
+  scene.add(lamp);
+  const light = new THREE.PointLight(0xffd18a, 12, 8, 2);
+  light.position.set(x, 4.2, z);
+  scene.add(light);
+}
+
+function buildCabin(scene: THREE.Scene, x: number, z: number, angle: number) {
+  const cabin = new THREE.Group();
+  cabin.position.set(x, 0, z);
+  cabin.rotation.y = angle;
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 4), mat(0x755341));
+  walls.position.y = 1.75;
+  cabin.add(walls);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.7, 2.4, 4), mat(0x304f47));
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 4.2;
+  cabin.add(roof);
+  for (const side of [-1, 1]) {
+    const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.12, 0.12), mat(0x443a34));
+    windowFrame.position.set(side * 1.5, 2.05, 2.04);
+    cabin.add(windowFrame);
+    const windowGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.73, 0.9), new THREE.MeshBasicMaterial({ color: 0xffcc76 }));
+    windowGlow.position.set(side * 1.5, 2.05, 2.12);
+    cabin.add(windowGlow);
+  }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.12), mat(0x304f47));
+  door.position.set(0, 0.95, 2.05);
+  cabin.add(door);
+  scene.add(cabin);
+}
+
 export default function MarketScene({
   avatar,
   name,
@@ -258,8 +387,8 @@ export default function MarketScene({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x172538);
-    scene.fog = new THREE.FogExp2(0x172538, 0.019);
-    const camera = new THREE.PerspectiveCamera(39, mount.clientWidth / mount.clientHeight, 0.1, 120);
+    scene.fog = new THREE.FogExp2(0x172538, 0.008);
+    const camera = new THREE.PerspectiveCamera(46, mount.clientWidth / mount.clientHeight, 0.1, 180);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
@@ -277,62 +406,75 @@ export default function MarketScene({
     moon.shadow.mapSize.set(1024, 1024);
     scene.add(moon);
 
-    const snow = new THREE.Mesh(new THREE.CircleGeometry(30, 48), mat(0xd8e0e5));
+    const snow = new THREE.Mesh(new THREE.CircleGeometry(80, 72), mat(0xd8e0e5));
     snow.rotation.x = -Math.PI / 2;
     snow.position.y = -0.06;
     snow.receiveShadow = true;
     snow.userData.ground = true;
     scene.add(snow);
-    const pathMat = mat(0xc9c4b8);
-    const mainPath = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.025, 24), pathMat);
-    mainPath.position.set(0, -0.018, 0);
-    mainPath.receiveShadow = true;
-    scene.add(mainPath);
-    const crossPath = new THREE.Mesh(new THREE.BoxGeometry(22, 0.025, 4.2), pathMat);
-    crossPath.position.set(0, -0.015, 0.7);
-    crossPath.receiveShadow = true;
+    const pathMat = mat(0xb7b2a7);
+    const plaza = new THREE.Mesh(new THREE.CircleGeometry(12.8, 64), pathMat);
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.y = -0.018;
+    plaza.receiveShadow = true;
+    scene.add(plaza);
+    const promenade = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.025, 65), pathMat);
+    promenade.position.set(0, -0.016, 4);
+    scene.add(promenade);
+    const crossPath = new THREE.Mesh(new THREE.BoxGeometry(66, 0.025, 6.2), pathMat);
+    crossPath.position.set(0, -0.015, 0);
     scene.add(crossPath);
+    for (let i = 0; i < 360; i++) {
+      const angle = i * 2.399;
+      const radius = 3.5 + (i % 25) * 0.37;
+      const pebble = new THREE.Mesh(new THREE.CircleGeometry(0.08 + (i % 3) * 0.025, 6), mat(i % 3 ? 0xc5beb0 : 0xd4ccbc));
+      pebble.rotation.x = -Math.PI / 2;
+      pebble.position.set(Math.cos(angle) * radius, 0.002, Math.sin(angle) * radius);
+      scene.add(pebble);
+    }
 
-    buildTree(scene, 0, -1.8);
-    const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels & More"];
-    const vendorColors = [0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a];
-    const vendorPositions: [number, number][] = [[-5.1, -5.4], [-5.3, 0], [-5.1, 5.4], [5.1, -5.4], [5.3, 0], [5.1, 5.4]];
+    buildTree(scene, 0, 0);
+    const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts"];
+    const vendorColors = [0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a];
     const hitTargets: THREE.Object3D[] = [];
-    vendorPositions.forEach(([x, z], i) => buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets));
-
-    [[-12, -12], [12, -12], [-12, 11], [12, 11], [-9, 4], [9, -4], [-9, -6], [9, 7]].forEach(([x, z], i) => buildPine(scene, x, z, i < 4 ? 1.5 : 1.1));
-
-    for (let i = 0; i < 10; i++) {
-      const angle = (i / 10) * Math.PI * 2;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 4.3, 7), mat(0x56473c));
-      post.position.set(Math.cos(angle) * 8.2, 2.15, Math.sin(angle) * 7.2);
-      scene.add(post);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffd791, emissive: 0xc17e34, emissiveIntensity: 2.5 }));
-      bulb.position.set(post.position.x, 4.4, post.position.z);
-      scene.add(bulb);
-      const lamp = new THREE.PointLight(0xffc775, 11, 5, 2);
-      lamp.position.copy(bulb.position);
-      scene.add(lamp);
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2 + Math.PI / 12;
+      const x = Math.sin(angle) * 16.5;
+      const z = Math.cos(angle) * 16.5;
+      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.atan2(-x, -z));
+    }
+    for (let i = 0; i < 48; i++) {
+      const angle = i / 48 * Math.PI * 2;
+      const radius = 29 + (i % 5) * 2.1;
+      buildPine(scene, Math.cos(angle) * radius, Math.sin(angle) * radius, 1.3 + i % 4 * 0.23);
+    }
+    [[-31,-20,0.5],[31,-19,-0.5],[-29,22,1],[29,24,-1]].forEach(([x,z,a]) => buildCabin(scene,x,z,a));
+    for (let i = 0; i < 16; i++) {
+      const angle = i / 16 * Math.PI * 2;
+      buildStreetLamp(scene, Math.cos(angle) * 12.3, Math.sin(angle) * 12.3);
+    }
+    for (let i = -3; i <= 3; i++) {
+      buildStreetLamp(scene, i * 4.2, 26);
     }
 
     const rink = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.2), new THREE.MeshStandardMaterial({ color: 0xaecbda, roughness: 0.22, metalness: 0.15 }));
-    rink.position.set(0, 0.03, 9.5);
+    rink.position.set(0, 0.03, 27);
     rink.receiveShadow = true;
     rink.userData.ground = true;
     scene.add(rink);
     const rinkRail = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.52, 0.18), mat(0xf0e8d9));
-    rinkRail.position.set(0, 0.31, 6.9);
+    rinkRail.position.set(0, 0.31, 24.4);
     scene.add(rinkRail);
     const rinkSign = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.48, 0.16), mat(0x314f5d));
-    rinkSign.position.set(0, 1.2, 6.72);
+    rinkSign.position.set(0, 1.2, 24.22);
     scene.add(rinkSign);
 
-    const snowCount = 520;
+    const snowCount = 800;
     const snowPositions = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
-      snowPositions[i * 3] = (Math.random() - 0.5) * 34;
+      snowPositions[i * 3] = (Math.random() - 0.5) * 80;
       snowPositions[i * 3 + 1] = Math.random() * 12 + 1;
-      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 30;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 80;
     }
     const snowGeometry = new THREE.BufferGeometry();
     snowGeometry.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
@@ -340,12 +482,12 @@ export default function MarketScene({
     scene.add(snowflakes);
 
     const local = makeAvatar(avatar, name);
-    local.position.set(0.2, 0, 3.3);
+    local.position.set(0.2, 0, 21);
     scene.add(local);
     const actors = new Map<string, THREE.Group>();
     actors.set("self", local);
     const remotePool: AvatarId[] = ["santa", "elf", "reindeer", "visitor", "gingerbread", "snowman"];
-    const npcPositions: [number, number][] = [[-2.3, -0.3], [2.1, 0.5], [-1.8, 2.8], [3.1, 3.1], [-7.1, 1.5], [7.2, -1.4], [-2.7, 7.8], [2.5, 7.2], [-7.1, -3.7], [7.2, 4.2], [0.2, -6.2], [3.4, -3.9]];
+    const npcPositions: [number, number][] = [[-5,-5],[4,4],[-8,7],[9,6],[-12,0],[11,-3],[-4,13],[4,13],[-7,-12],[7,-12],[-2,-8],[3,-9]];
     npcPositions.forEach(([x, z], i) => {
       const guest = makeAvatar(remotePool[i % remotePool.length], ["Merry", "Noel", "Pinecone", "Jules", "Peppermint", "Sunny", "Cocoa", "Juniper", "Cookie", "Winter", "Jingle", "Bluebell"][i]);
       guest.position.set(x, 0, z);
@@ -405,8 +547,8 @@ export default function MarketScene({
           local.rotation.y = Math.atan2(dx, dz);
         }
       }
-      local.position.x = THREE.MathUtils.clamp(local.position.x, -10.5, 10.5);
-      local.position.z = THREE.MathUtils.clamp(local.position.z, -11, 13);
+      local.position.x = THREE.MathUtils.clamp(local.position.x, -27, 27);
+      local.position.z = THREE.MathUtils.clamp(local.position.z, -30, 31);
 
       const peers = players.current;
       const peerKey = [...peers.keys()].join("|");
@@ -442,14 +584,14 @@ export default function MarketScene({
         snowPositions[i * 3] += Math.sin(now * 0.00025 + i) * 0.002;
         if (snowPositions[yIndex] < 0.1) {
           snowPositions[yIndex] = 12 + Math.random() * 3;
-          snowPositions[i * 3] = (Math.random() - 0.5) * 34;
+          snowPositions[i * 3] = (Math.random() - 0.5) * 80;
         }
       }
       points.needsUpdate = true;
       snowflakes.rotation.y = Math.sin(now * 0.00005) * 0.02;
 
       target.set(local.position.x, 0, local.position.z);
-      const cameraTarget = new THREE.Vector3(local.position.x + 10.2, 11.4, local.position.z + 12.2);
+      const cameraTarget = new THREE.Vector3(local.position.x + 15, 18, local.position.z + 17);
       camera.position.lerp(cameraTarget, 1 - Math.exp(-dt * 2.8));
       camera.lookAt(target);
       renderer.render(scene, camera);
