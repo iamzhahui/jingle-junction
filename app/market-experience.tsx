@@ -34,7 +34,7 @@ function makeGuestId() {
 
 export default function MarketExperience() {
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
-  const [nickname, setNickname] = useState("");
+  const [nickname, setNickname] = useState("Merry");
   const [guestName, setGuestName] = useState("");
   const [joined, setJoined] = useState(false);
   const [room, setRoom] = useState("main-square");
@@ -227,11 +227,8 @@ export default function MarketExperience() {
   }, [audioEnabled]);
 
   const enterMarket = () => {
-    const cleaned = safeNickname(nickname);
-    if (!cleaned) {
-      inputRef.current?.focus();
-      return;
-    }
+    const cleaned = safeNickname(nickname) || nicknames[Math.floor(Math.random() * nicknames.length)];
+    setNickname(cleaned);
     setGuestName(cleaned);
     playerRef.current = { ...playerRef.current, name: cleaned, avatar };
     setJoined(true);
@@ -311,7 +308,7 @@ export default function MarketExperience() {
             </div>
             <label className="name-label" htmlFor="guest-name">给自己起个名字</label>
             <div className="name-row"><input ref={inputRef} id="guest-name" className="name-input" maxLength={18} value={nickname} onChange={(event) => setNickname(safeNickname(event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") enterMarket(); }} placeholder="比如：Merry、Noel、松果" autoComplete="nickname" /><button className="random-name" type="button" aria-label="随机生成名字" title="随机起名" onClick={() => setNickname(nicknames[Math.floor(Math.random() * nicknames.length)])}>✣</button></div>
-            <button className="enter-button" type="button" disabled={!safeNickname(nickname)} onClick={enterMarket}>进入集市 <span>→</span></button>
+            <button className="enter-button" type="button" onClick={enterMarket}>进入集市 <span>→</span></button>
             <p className="join-foot">你的名字会显示给同房间的访客。请用昵称，不要填写个人联系方式。</p>
           </section>
         </div>
