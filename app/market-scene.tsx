@@ -518,17 +518,82 @@ export default function MarketScene({
     }
     for(const x of [15.7,19.5]){const rail=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,15,8),mat(0x9bcbd8));rail.position.set(x,2.7,21);rail.rotation.x=-.3;scene.add(rail);}
 
-    // A friendly snowman slide with a readable face and a curved-in-market chute.
-    const slideX=-22, slideZ=17;
-    const slideBody = new THREE.Mesh(new THREE.SphereGeometry(1.85,24,18),mat(0xf6f5ed)); slideBody.position.set(slideX,1.8,slideZ); slideBody.castShadow=true; scene.add(slideBody);
-    const slideHead = new THREE.Mesh(new THREE.SphereGeometry(1.18,24,18),mat(0xf6f5ed)); slideHead.position.set(slideX,4.25,slideZ); slideHead.castShadow=true; scene.add(slideHead);
-    const slideFace=mat(0x2b3035);
-    for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),slideFace);eye.position.set(slideX+side*.34,4.48,slideZ+1.03);scene.add(eye);const cheek=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),mat(0xe99b91));cheek.position.set(slideX+side*.57,4.22,slideZ+.95);scene.add(cheek);}
-    const nose=new THREE.Mesh(new THREE.ConeGeometry(.15,.72,8),mat(0xe38c43)); nose.rotation.x=Math.PI/2; nose.position.set(slideX,4.22,slideZ+1.23);scene.add(nose);
-    for(let i=0;i<5;i++){const smile=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),slideFace);const a=Math.PI*(.18+i*.16);smile.position.set(slideX+Math.cos(a)*.3,4.03-Math.sin(a)*.08,slideZ+1.04);scene.add(smile);}
-    const hatBrim=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,.15,20),mat(0x29434c));hatBrim.position.set(slideX,5.38,slideZ);scene.add(hatBrim);
-    const chute=new THREE.Mesh(new THREE.BoxGeometry(2.4,.25,8),new THREE.MeshStandardMaterial({color:0x83c7d9,roughness:.32})); chute.position.set(slideX,1.1,22.4);chute.rotation.x=-.32;scene.add(chute);
-    for(const x of [slideX-1.3,slideX+1.3]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.18,.48,8),mat(0xe7f4f4));rail.position.set(x,1.3,22.4);rail.rotation.x=-.32;scene.add(rail);}
+    // The snowman's local +Z points toward the Christmas tree.
+    const snowmanSlide = new THREE.Group();
+    snowmanSlide.position.set(-22, 0, 17);
+    snowmanSlide.rotation.y = Math.atan2(-snowmanSlide.position.x, -snowmanSlide.position.z);
+    scene.add(snowmanSlide);
+    snowmanSlide.updateMatrixWorld(true);
+
+    const snowmanSnow = mat(0xf6f5ed);
+    const slideFace = mat(0x2b3035);
+    const hatMaterial = mat(0x29434c);
+    function addSnowmanPart(geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) {
+      const part = new THREE.Mesh(geometry, material);
+      part.position.set(x, y, z);
+      part.castShadow = true;
+      snowmanSlide.add(part);
+      return part;
+    }
+
+    addSnowmanPart(new THREE.SphereGeometry(2.5, 32, 24), snowmanSnow, 0, 2.43, 0);
+    addSnowmanPart(new THREE.SphereGeometry(1.55, 32, 24), snowmanSnow, 0, 5.56, 0);
+    for (const side of [-1, 1]) {
+      addSnowmanPart(new THREE.SphereGeometry(.14, 12, 8), slideFace, side * .45, 5.86, 1.46);
+      addSnowmanPart(new THREE.SphereGeometry(.19, 12, 8), mat(0xe99b91), side * .73, 5.52, 1.36);
+    }
+    const nose = addSnowmanPart(new THREE.ConeGeometry(.19, .88, 12), mat(0xe38c43), 0, 5.54, 1.8);
+    nose.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 5; i++) {
+      const angle = Math.PI * (.18 + i * .16);
+      addSnowmanPart(new THREE.SphereGeometry(.072, 8, 6), slideFace, Math.cos(angle) * .41, 5.22 - Math.sin(angle) * .12, 1.48);
+    }
+    addSnowmanPart(new THREE.CylinderGeometry(1.38, 1.38, .18, 24), hatMaterial, 0, 6.84, 0);
+    addSnowmanPart(new THREE.CylinderGeometry(.91, 1.04, .86, 24), hatMaterial, 0, 7.29, 0);
+    addSnowmanPart(new THREE.CylinderGeometry(1.025, 1.045, .19, 24), mat(0xb64240), 0, 6.98, 0);
+
+    // The chute starts at the upper belly and eases out onto the snow.
+    const slidePath = new THREE.CubicBezierCurve3(
+      new THREE.Vector3(0, 4.2, 1.45),
+      new THREE.Vector3(0, 4.2, 3.65),
+      new THREE.Vector3(0, 0, 4.6),
+      new THREE.Vector3(0, 0, 8.6),
+    );
+    const floorVertices: number[] = [];
+    const floorIndices: number[] = [];
+    const railPoints = [[], []] as [THREE.Vector3[], THREE.Vector3[]];
+    const slideSegments = 40;
+    for (let i = 0; i <= slideSegments; i++) {
+      const { y, z } = slidePath.getPoint(i / slideSegments);
+      floorVertices.push(-1.04, y, z, 1.04, y, z);
+      railPoints[0].push(new THREE.Vector3(-1.04, y + .15, z));
+      railPoints[1].push(new THREE.Vector3(1.04, y + .15, z));
+      if (i < slideSegments) {
+        const left = i * 2;
+        floorIndices.push(left, left + 2, left + 1, left + 1, left + 2, left + 3);
+      }
+    }
+    const slideFloor = new THREE.BufferGeometry();
+    slideFloor.setAttribute("position", new THREE.Float32BufferAttribute(floorVertices, 3));
+    slideFloor.setIndex(floorIndices);
+    slideFloor.computeVertexNormals();
+    const chute = addSnowmanPart(slideFloor, new THREE.MeshStandardMaterial({
+      color: 0x82c7da, roughness: .34, side: THREE.DoubleSide,
+    }), 0, 0, 0);
+    chute.receiveShadow = true;
+    const railMaterial = mat(0xe2f3f6);
+    for (const points of railPoints) {
+      const railCurve = new THREE.CatmullRomCurve3(points);
+      addSnowmanPart(new THREE.TubeGeometry(railCurve, slideSegments, .15, 8, false), railMaterial, 0, 0, 0);
+    }
+    const slideSupport = mat(0x6796a8);
+    for (const t of [.38, .66]) {
+      const { y, z } = slidePath.getPoint(t);
+      for (const x of [-.82, .82]) {
+        addSnowmanPart(new THREE.CylinderGeometry(.13, .18, y, 10), slideSupport, x, y / 2, z);
+      }
+    }
+    const slideLanding = snowmanSlide.localToWorld(slidePath.getPoint(1));
     for (let i = 0; i < 48; i++) {
       const angle = i / 48 * Math.PI * 2;
       const radius = 29 + (i % 5) * 2.1;
@@ -699,8 +764,11 @@ export default function MarketScene({
           local.rotation.z=-input.x*0.23;
           (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board)=>board.visible=true);
         } else if(activityRef.current === "slide") {
-          local.position.set(-22,Math.max(0,2.7-elapsed*.65),17+elapsed*2.5);
-          local.rotation.x = -0.16;
+          const progress = Math.min(elapsed / 4.5, 1);
+          slidePath.getPointAt(progress, local.position);
+          snowmanSlide.localToWorld(local.position);
+          local.rotation.set(-0.16, snowmanSlide.rotation.y, 0);
+          destination.copy(local.position);
         } else {
           local.rotation.y += dt*5; local.position.y = Math.abs(Math.sin(elapsed*8))*.18;
         }
@@ -729,7 +797,7 @@ export default function MarketScene({
         lastZoneCheck=now;
         let zone: { kind:"ski"|"slide"|"npc"|"vendor"|"tree"; index?:number } | null=null;
         if(local.position.x>10 && local.position.x<25 && local.position.z>10 && local.position.z<30) zone={kind:"ski"};
-        else if(Math.hypot(local.position.x+22,local.position.z-20)<7) zone={kind:"slide"};
+        else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 4.2) zone={kind:"slide"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
         else for(let i=0;i<npcPositions.length;i++) if(Math.hypot(local.position.x-npcPositions[i][0],local.position.z-npcPositions[i][1])<2.5){zone={kind:"npc",index:i};break;}
         if(!zone) for(let i=0;i<stallSites.length;i++) if(Math.hypot(local.position.x-stallSites[i][0],local.position.z-stallSites[i][1])<4.2){zone={kind:"vendor",index:i};break;}
