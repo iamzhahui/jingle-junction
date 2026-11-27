@@ -281,7 +281,7 @@ export const SKI_START_Z = -14;
 export const SKI_END_Z = 18;
 export function skiCenter(z: number) {
   const t = THREE.MathUtils.clamp((z - SKI_START_Z) / (SKI_END_Z - SKI_START_Z), 0, 1);
-  return 25.8 + Math.sin(t * Math.PI) * 2.4;
+  return 31.8 + Math.sin(t * Math.PI) * 2.4;
 }
 
 export function skiHeight(z: number) {

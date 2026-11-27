@@ -436,13 +436,13 @@ export default function MarketScene({
     const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts"];
     const vendorColors = [0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a];
     const hitTargets: THREE.Object3D[] = [];
-    const stallSites: [number, number][] = [[-17,-12],[-18,-4],[-17,7],[-8,16],[5,17],[16,12],[15,13],[12,-16],[8,-17],[-4,-19],[-17,25],[24,-24]];
+    const stallSites: [number, number][] = [[-9,-10],[9,-10],[-11,7],[11,7],[-5,16],[5,17],[-5,23],[5,22],[-16,-3],[16,-3],[-5,-21],[5,-21]];
     for (let i = 0; i < 12; i++) {
       const [x,z] = stallSites[i];
       buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.atan2(-x, -z));
     }
     // Curving sightlines and two destinations beyond the shopping lane.
-    for (const [x,z,a] of [[-10,8,0],[9,-8,0.4],[-24,-19,1.2]]) buildCabin(scene,x,z,a);
+    for (const [x,z,a] of [[-15,19,.22],[15,20,-.34],[-12,29,.4],[13,30,-.18],[-24,-19,1.2]]) buildCabin(scene,x,z,a);
     for (const [x,z] of [[-14,2],[-13,13],[11,8],[16,-20],[-25,6],[-8,-26]]) buildPine(scene,x,z,1.65);
     buildSkiHill(scene);
 
@@ -539,17 +539,28 @@ export default function MarketScene({
       buildStreetLamp(scene, i * 4.2, 26);
     }
 
-    const rink = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 5.2), new THREE.MeshStandardMaterial({ color: 0xaecbda, roughness: 0.22, metalness: 0.15 }));
-    rink.position.set(0, 0.03, 27);
-    rink.receiveShadow = true;
-    rink.userData.ground = true;
-    scene.add(rink);
-    const rinkRail = new THREE.Mesh(new THREE.BoxGeometry(8.7, 0.52, 0.18), mat(0xf0e8d9));
-    rinkRail.position.set(0, 0.31, 24.4);
-    scene.add(rinkRail);
-    const rinkSign = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.48, 0.16), mat(0x314f5d));
-    rinkSign.position.set(0, 1.2, 24.22);
-    scene.add(rinkSign);
+    const fountain = new THREE.Group();
+    fountain.position.set(0, 0, 27);
+    scene.add(fountain);
+    const stone = mat(0xe8ddc4, .48);
+    const water = new THREE.MeshStandardMaterial({color:0x57c9ce,metalness:.4,roughness:.16,emissive:0x146c89,emissiveIntensity:.7});
+    const jets: THREE.Mesh[] = [];
+    for (const [radius,y] of [[3.8,.35],[2.05,1.7],[1.15,3.05]]) {
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(radius,radius*.86,.4,48),stone);
+      bowl.position.y=y; fountain.add(bowl);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(radius,.13,10,64),stone);
+      rim.rotation.x=Math.PI/2;rim.position.y=y+.23;fountain.add(rim);
+      const surface=new THREE.Mesh(new THREE.CircleGeometry(radius-.13,48),water);
+      surface.rotation.x=-Math.PI/2;surface.position.y=y+.22;fountain.add(surface);
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12;
+        const stream=new THREE.Mesh(new THREE.CylinderGeometry(.018,.028,y===.35?.8:1.15,5),water);
+        stream.position.set(Math.sin(a)*(radius-.12),y-.36,Math.cos(a)*(radius-.12));
+        fountain.add(stream);jets.push(stream);
+      }
+    }
+    const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.38,.65,3,20),stone);pedestal.position.y=1.5;fountain.add(pedestal);
+    const fountainLight=new THREE.PointLight(0x77e5ff,38,12,2);fountainLight.position.y=1;fountain.add(fountainLight);
     const animateFireworks = buildFireworks(scene, pixelRatio);
     const sleigh=new THREE.Group();
     const sled=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.65,1.1),mat(0xa93235));
@@ -625,7 +636,7 @@ export default function MarketScene({
         if (typeof vendorIndex === "number") onVendor(vendorIndex);
         return;
       }
-      const groundHit = raycaster.intersectObjects([snow, rink], false)[0];
+      const groundHit = raycaster.intersectObjects([snow], false)[0];
       if (groundHit) destination.copy(groundHit.point);
     };
     const onPointerMove = (event: PointerEvent) => {
@@ -830,13 +841,15 @@ export default function MarketScene({
       }
       points.needsUpdate = true;
       snowflakes.rotation.y = Math.sin(now * 0.00005) * 0.02;
+      fountainLight.intensity=32+Math.sin(now*.002)*9;
+      jets.forEach((jet,i)=>jet.scale.y=.8+.2*Math.sin(now*.004+i));
       animateFireworks(dt, riding);
       sleigh.position.x = -30 + (now * .0024) % 60;
       sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
 
       if (riding) {
-        cameraTarget.set(local.position.x * .72, local.position.y + 3.2, local.position.z + 11.5);
-        target.set(0, 17, -53);
+        cameraTarget.set(0, 10, -8);
+        target.set(0, 8, -35);
       } else if (activityRef.current === "ski") {
         cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
         target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);

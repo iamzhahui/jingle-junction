@@ -68,6 +68,7 @@ function makeGuestId() {
 }
 
 export default function MarketExperience() {
+  const [hudVisible, setHudVisible] = useState(true);
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
   const [language,setLanguage]=useState<"zh"|"en">("zh");
   const t=translations[language];
@@ -410,7 +411,8 @@ export default function MarketExperience() {
   };
 
   return (
-    <main className="market-shell">
+    <main className={`market-shell ${hudVisible ? "" : "hud-hidden"}`}>
+      {joined && <button className="hud-toggle" onClick={() => setHudVisible(!hudVisible)}>{hudVisible ? "−" : "+"}</button>}
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
       {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} />}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
