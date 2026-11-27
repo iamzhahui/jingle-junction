@@ -43,6 +43,7 @@ const greetings = [
   "圣诞树上的灯一亮，这里就像一个会发光的小镇。",
   "去滑雪场试试吧！慢慢转弯，别撞到松树。",
 ];
+const greetingsEn = ["Good evening! I come for the lights each year. The star on the tree is my favorite.","Many American Christmas markets serve warm cider and gingerbread. Follow the smell.","Hear the bells? The snowman slide is just down the lane.","I'm choosing a gift. Giving one to a friend feels even better than receiving one.","When the tree lights up, the whole village seems to glow.","Try the ski hill! Take your turns gently and watch for the pines."];
 function portraitStyle(index: number) {
   return {
     backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 100}%`,
@@ -50,9 +51,15 @@ function portraitStyle(index: number) {
 }
 
 const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", "Snowbell", "Pinecone"];
+const vendorEnglish = ["Hot Cocoa & Cider","Handmade Gifts","Gingerbread Bakery","Winter Knits","Christmas Ornaments","Pretzels & Roasts","Toy Workshop","Candy Apples","Winter Storybooks","Pine Candles","Snow Globes","Roasted Chestnuts"];
+const descriptionEnglish = ["Fresh cocoa, cinnamon cider, and toasted marshmallows warm a winter walk.","Carved animals, knitted toys, and thoughtful little gifts, wrapped by hand.","Gingerbread people, candy canes, and cinnamon rolls fresh from the oven.","Plaid scarves, knitted caps, and mittens with tiny stitched stars.","Glass baubles, wooden stars, and silver bells for a tree keepsake.","Golden pretzels, roasted nuts, and steaming soup from the cabin.","Wooden horses, wind-up trains, and handmade toys fill the counter.","Candy-coated apples glow beneath the lanterns.","Stories of snowy kingdoms and reindeer await by the fireplace.","Pine, orange peel, and vanilla candles scent the winter lane.","Shake the globe and watch a tiny winter town fill with snow.","Warm paper bags of roasted chestnuts, perfect for a stroll."];
+const translations = {
+  zh: { language:"EN", choose:"先挑个节日造型", intro:"选好角色和名字，就去圣诞树下逛一圈。", name:"给自己起个名字", enter:"进入集市", title:"圣诞树下的主广场", subtitle:"十二间小屋 · 冰场 · 冬夜音乐", move:"W A S D / 方向键移动 · 点击摊位逛逛", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 $5", slide:"滑下去 · 赚 $3", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", joinNote:"你的名字会显示给同房间的访客。请用昵称，不要填写个人联系方式。", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
+  en: { language:"中文", choose:"Choose a winter look", intro:"Pick a character and name, then wander beneath the tree.", name:"Choose your name", enter:"Enter the market", title:"The square beneath the tree", subtitle:"12 cabins · skating rink · winter music", move:"W A S D / arrows to move · click a stall to browse", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", joinNote:"Your name is visible to visitors in this room. Use a nickname, not contact details.", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
+};
 
 function safeNickname(value: string) {
-  return value.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 18);
+  return value.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 12);
 }
 
 function makeGuestId() {
@@ -61,6 +68,8 @@ function makeGuestId() {
 
 export default function MarketExperience() {
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
+  const [language,setLanguage]=useState<"zh"|"en">("zh");
+  const t=translations[language];
   const [nickname, setNickname] = useState("Merry");
   const [guestName, setGuestName] = useState("");
   const [joined, setJoined] = useState(false);
@@ -81,12 +90,12 @@ export default function MarketExperience() {
   const [wallet, setWallet] = useState(50);
   const [gifts, setGifts] = useState<Gift[]>([]);
   const [bagOpen, setBagOpen] = useState(false);
-  const [nearby, setNearby] = useState<{kind:"ski"|"slide"|"npc"|"vendor";index?:number}|null>(null);
+  const [nearby, setNearby] = useState<{kind:"ski"|"slide"|"npc"|"vendor"|"tree";index?:number}|null>(null);
   const [dialogue, setDialogue] = useState<string|null>(null);
   const [dialogueStep, setDialogueStep] = useState(0);
   const [drink, setDrink] = useState(false);
   const [giftFlight, setGiftFlight] = useState("");
-  const activityRef = useRef<"ski"|"slide"|null>(null);
+  const activityRef = useRef<"ski"|"slide"|"dance"|null>(null);
   const earnedAtRef = useRef<Record<string,number>>({});
   const channelRef = useRef<ReturnType<Realtime["channels"]["get"]>|null>(null);
 
@@ -96,7 +105,7 @@ export default function MarketExperience() {
   }, []);
 
   const onVendor = useCallback((index: number) => setVendorIndex(index), []);
-  const onNearby = useCallback((target: {kind:"ski"|"slide"|"npc"|"vendor";index?:number}|null) => setNearby(target), []);
+  const onNearby = useCallback((target: {kind:"ski"|"slide"|"npc"|"vendor"|"tree";index?:number}|null) => setNearby(target), []);
   useEffect(() => {
     const saved = window.localStorage.getItem("jj-market-profile");
     if(saved) try {
@@ -299,17 +308,6 @@ export default function MarketExperience() {
     }).catch(()=>showToast("赠送未成功，请稍后再试。"));
   };
 
-  const shareMarket = async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: "Jingle Junction · 叮铃集市", text: "来一起逛圣诞集市！", url: window.location.href });
-      else {
-        await navigator.clipboard.writeText(window.location.href);
-        showToast("集市链接已复制，发给朋友一起来逛吧。");
-      }
-    } catch {
-      // Share sheet may be dismissed without an error toast.
-    }
-  };
 
   const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -346,63 +344,68 @@ export default function MarketExperience() {
               <span><span className="brand-name">JINGLE JUNCTION</span><span className="brand-sub">A little Christmas market</span></span>
             </div>
             <div className="hud-actions">
-              <button className="hud-pill" onClick={()=>setBagOpen(true)} aria-label="打开钱包和礼物背包">💰 ${wallet} · 🎁 {gifts.length}</button>
-              <div className="hud-pill"><i className={`status-dot ${connection === "online" ? "online" : ""}`} />{connection === "online" ? `${onlineCount} 位访客` : connection === "connecting" ? "正在找朋友…" : connection === "full" ? "房间已满" : "单人漫游"}</div>
+              <button className="hud-pill" onClick={()=>setBagOpen(true)} aria-label={t.wallet}>💰 ${wallet} · 🎁 {gifts.length}</button>
+              <div className="hud-pill"><i className={`status-dot ${connection === "online" ? "online" : ""}`} />{connection === "online" ? `${onlineCount} ${language==="zh"?"位访客":t.statusOnline}` : connection === "connecting" ? (language==="zh"?"正在找朋友…":t.statusConnecting) : connection === "full" ? (language==="zh"?"房间已满":t.statusFull) : (language==="zh"?"单人漫游":t.statusSolo)}</div>
               <button className="icon-button" aria-label={audioEnabled ? "暂停圣诞音乐" : "播放圣诞音乐"} title={audioEnabled ? `正在播放：${playlist[trackIndex].title}` : "播放圣诞音乐"} onClick={() => setAudioEnabled((value) => !value)}>{audioEnabled ? "♫" : "♪"}</button>
-              <button className="icon-button" aria-label="下一首圣诞音乐" title="下一首" onClick={() => setTrackIndex((index) => (index + 1) % playlist.length)}>↠</button>
-              <button className="icon-button" aria-label="分享集市" title="分享" onClick={() => void shareMarket()}>↗</button>
+
               <button className="icon-button zoom-button" aria-label="缩小视角" title="缩小" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: 3 }))}>−</button>
               <button className="icon-button zoom-button" aria-label="放大视角" title="放大" onClick={() => window.dispatchEvent(new CustomEvent("jj-zoom", { detail: -3 }))}>＋</button>
+              <button className="icon-button lang-button" aria-label="切换语言" onClick={()=>setLanguage(language==="zh"?"en":"zh")}>{t.language}</button>
               <button className="icon-button" aria-label="更换角色" title="更换角色" onClick={() => { setJoined(false); setConnection("idle"); }}>♙</button>
             </div>
           </header>
           <div className="bottom-hud">
-            <div className="market-card"><span className="eyebrow">TONIGHT AT THE SQUARE</span><h2>{room === "main-square" ? "圣诞树下的主广场" : `集市小屋 ${room.slice(-2)}`}</h2><p>十二间小屋 · 冰场 · 冬夜音乐</p></div>
-            <div className="control-hint">W A S D / 方向键移动 · 点击摊位逛逛</div>
-            {connection === "online" && <div className="online-stack"><div className="online-avatars"><span>🎅</span><span>🧝</span><span>🧣</span></div><span>和朋友一起过节</span></div>}
+            <div className="market-card"><span className="eyebrow">{language==="zh"?"TONIGHT AT THE SQUARE":"TONIGHT AT THE SQUARE"}</span><h2>{room === "main-square" ? t.title : `${language==="zh"?"集市小屋":"Market Cabin"} ${room.slice(-2)}`}</h2><p>{t.subtitle}</p></div>
+            <div className="control-hint">{t.move}</div>
+            {connection === "online" && <div className="online-stack"><div className="online-avatars"><span>🎅</span><span>🧝</span><span>🧣</span></div><span>{language==="zh"?"和朋友一起过节":"Celebrate with friends"}</span></div>}
           </div>
           {narrow && <div className="mobile-stick" onPointerDown={pointerDown} onPointerMove={(event) => { if (event.buttons) updateStick(event); }} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}><div className="stick-knob">✦</div></div>}
-          {connection === "offline" && <div className="connection-note">实时房间暂不可用 · 你仍可以先逛一圈</div>}
+          {connection === "offline" && <div className="connection-note">{language==="zh"?"实时房间暂不可用 · 你仍可以先逛一圈":t.offline}</div>}
         </>
       )}
-      {joined && nearby && !vendorIndex && !bagOpen && !dialogue && (
-        <div className="nearby-action">
-          <span>{nearby.kind==="ski"?"雪松滑雪场":nearby.kind==="slide"?"巨型雪人滑梯":nearby.kind==="vendor"?vendors[nearby.index??0].title:"遇见一位集市访客"}</span>
-          <button onClick={()=>nearby.kind==="npc" ? (setDialogueStep(0),setDialogue(greetings[(nearby.index??0)%greetings.length])) : nearby.kind==="vendor" ? setVendorIndex(nearby.index??0) : play(nearby.kind)}>{nearby.kind==="ski"?"开始滑雪 · 赚 $5":nearby.kind==="slide"?"滑下去 · 赚 $3":nearby.kind==="vendor"?"看看摊位":"打个招呼"}</button>
-        </div>
+      {joined && nearby && vendorIndex===null && !bagOpen && !dialogue && (
+        <div className="nearby-action"><span>{nearby.kind==="ski"?t.skiName:nearby.kind==="slide"?t.slideName:nearby.kind==="tree"?t.title:nearby.kind==="vendor"?(language==="zh"?vendors[nearby.index??0].title:vendorEnglish[nearby.index??0]):t.npc}</span>
+          <button onClick={()=>nearby.kind==="npc" ? (setDialogueStep(0),setDialogue((language==="zh"?greetings:greetingsEn)[(nearby.index??0)%greetings.length])) : nearby.kind==="vendor" ? setVendorIndex(nearby.index??0) : nearby.kind==="tree" ? (activityRef.current="dance",window.setTimeout(()=>{activityRef.current=null;earn("dance",2);},3500)) : play(nearby.kind)}>{nearby.kind==="ski"?t.ski:nearby.kind==="slide"?t.slide:nearby.kind==="vendor"?t.vendor:nearby.kind==="tree"?t.dance:t.greet}</button></div>
       )}
-      {dialogue && <div className="dialogue-backdrop" onClick={()=>setDialogue(null)}><section className="dialogue-card" onClick={(event)=>event.stopPropagation()}><button className="dialogue-end" onClick={()=>setDialogue(null)}>结束对话 ×</button><div className="dialogue-speaker"><div className="dialogue-portrait" style={portraitStyle((nearby?.index??0)%6)} /><div><div className="eyebrow">A CONVERSATION</div><h3>集市里的偶遇</h3></div></div><div className="speech-bubble">{dialogue}</div><div className="dialogue-self"><div className="speech-bubble self-bubble">{dialogueStep===0?"你好呀，我想听听这里有什么有趣的地方。":"谢谢你的推荐，圣诞快乐！"}</div><div className="dialogue-portrait self-portrait" style={portraitStyle(5)} /></div><button className="vendor-action" onClick={()=>{setDialogueStep(dialogueStep+1);setDialogue(dialogueStep===0?"我最喜欢这里的热红酒和手工礼物。继续走会发现滑雪道，偶尔抬头还能看见圣诞老人的雪橇。":"圣诞快乐！希望你今晚找到一件想送给朋友的礼物。");if(dialogueStep>=2){setDialogue(null);earn("talk",2);}}}>{dialogueStep===0?"继续聊聊":dialogueStep===1?"再问一句":"结束并领取 $2"}</button></section></div>}
-      {drink && <div className="drink-action"><span>🍷 热红酒在手</span><button onClick={()=>{setDrink(false);showToast("举杯、轻轻抿一口，肉桂香暖到了心里。");}}>举杯喝一口</button></div>}
+      {dialogue && <section className="dialogue-card game-dialogue" aria-label={t.conversation}>
+        <button className="dialogue-end" aria-label={t.close} onClick={()=>setDialogue(null)}>×</button>
+        <div className="eyebrow">{t.conversation}</div><h3>{t.npc}</h3>
+        <div className={`dialogue-line ${dialogueStep===1?"self-line":""}`}>
+          {dialogueStep!==1 && <div className="dialogue-portrait" style={portraitStyle((nearby?.index??0)%6)} />}
+          <p className="speech-bubble">{dialogueStep===1?(language==="zh"?"你好呀，我想听听这里有什么有趣的地方。":"Hi! What should I explore around here?"):dialogue}</p>
+          {dialogueStep===1 && <div className="dialogue-portrait self-portrait" style={portraitStyle(avatarChoices.findIndex(x=>x.id===avatar))} />}
+        </div>
+        <button className="vendor-action" onClick={()=>{if(dialogueStep===0){setDialogueStep(1);}else if(dialogueStep===1){setDialogueStep(2);setDialogue(language==="zh"?"沿着灯串往前走，雪坡、热苹果酒和礼物小屋都值得慢慢逛。":"Follow the lights for the ski hill, warm cider, and little gift cabins.");}else{setDialogue(null);earn("talk",2);}}}>{dialogueStep<2?t.next:(language==="zh"?"收下祝福 · 赚 $2":"Take the cheer · earn $2")}</button>
+      </section>}
+      {drink && <div className="drink-action"><span>🍷 {language==="zh"?"热红酒在手":"Mulled wine in hand"}</span><button onClick={()=>{setDrink(false);showToast(language==="zh"?"举杯、轻轻抿一口，肉桂香暖到了心里。":"You raise your cup and savor the cinnamon warmth.");}}>{language==="zh"?"举杯喝一口":"Take a sip"}</button></div>}
       {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
-      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">YOUR WINTER WALLET</div><h3>钱包 ${wallet} · 礼物背包</h3><p>滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。</p><div className="gift-list">{gifts.length===0?<p>还没有礼物，去小屋挑一件吧。</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {gift.title}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>送给朋友…</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>朋友上线后可赠送</small>}</div>)}</div></section></div>}
+      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"YOUR WINTER WALLET":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
       {!joined && (
         <div className="join-backdrop">
           <section className="join-card" role="dialog" aria-modal="true" aria-labelledby="join-title">
             <div className="join-top">
-              <div><div className="join-kicker">JINGLE JUNCTION · WINTER 2026</div><h1 id="join-title">先挑个节日造型</h1><p className="join-copy">选好角色和名字，就去圣诞树下逛一圈。</p></div>
+              <div><button className="join-language" onClick={()=>setLanguage(language==="zh"?"en":"zh")}>{t.language}</button><div className="join-kicker">JINGLE JUNCTION · WINTER 2026</div><h1 id="join-title">{t.choose}</h1><p className="join-copy">{t.intro}</p></div>
               <svg className="join-tree" viewBox="0 0 90 100" aria-hidden="true"><path d="M45 5 20 40h13L12 61h24L15 81h60L54 61h24L57 40h13L45 5Z" fill="#31584a"/><path d="M45 5 20 40h13L12 61h24L15 81h60L54 61h24L57 40h13L45 5Z" fill="none" stroke="#d8bd86" strokeWidth="1.5"/><path d="M38 81h14v14H38z" fill="#795339"/><path d="M45 11v67" stroke="#f1c66f" strokeWidth="2" strokeDasharray="2 7"/><circle cx="45" cy="5" r="4" fill="#f2c878"/></svg>
             </div>
-            <div className="avatar-grid" role="radiogroup" aria-label="选择节日角色">
-              {avatarChoices.map((choice) => <button key={choice.id} type="button" role="radio" aria-checked={avatar === choice.id} className={`avatar-choice ${avatar === choice.id ? "selected" : ""}`} onClick={() => setAvatar(choice.id)}><span className="avatar-art">{choice.icon}</span><strong>{choice.title}</strong><small>{choice.subtitle}</small></button>)}
+            <div className="avatar-grid" role="radiogroup" aria-label={language==="zh"?"选择节日角色":"Choose a holiday character"}>
+              {avatarChoices.map((choice) => <button key={choice.id} type="button" role="radio" aria-checked={avatar === choice.id} className={`avatar-choice ${avatar === choice.id ? "selected" : ""}`} onClick={() => setAvatar(choice.id)}><span className="avatar-art">{choice.icon}</span><strong>{choice.title}</strong><small>{language==="zh"?choice.subtitle:({santa:"Santa Claus",elf:"Christmas elf",reindeer:"Reindeer pal",snowman:"Snow friend",gingerbread:"Gingerbread",visitor:"Winter guest"}[choice.id])}</small></button>)}
             </div>
-            <label className="name-label" htmlFor="guest-name">给自己起个名字</label>
-            <div className="name-row"><input ref={inputRef} id="guest-name" className="name-input" maxLength={18} value={nickname} onChange={(event) => setNickname(safeNickname(event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") enterMarket(); }} placeholder="比如：Merry、Noel、松果" autoComplete="nickname" /><button className="random-name" type="button" aria-label="随机生成名字" title="随机起名" onClick={() => setNickname(nicknames[Math.floor(Math.random() * nicknames.length)])}>✣</button></div>
-            <button className="enter-button" type="button" onClick={enterMarket}>进入集市 <span>→</span></button>
-            <p className="join-foot">你的名字会显示给同房间的访客。请用昵称，不要填写个人联系方式。</p>
+            <label className="name-label" htmlFor="guest-name">{t.name}</label>
+            <div className="name-row"><input ref={inputRef} id="guest-name" className="name-input" maxLength={12} value={nickname} onChange={(event) => setNickname(safeNickname(event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") enterMarket(); }} placeholder={language==="zh"?"比如：Merry、Noel、松果":"e.g. Merry, Noel, Pinecone"} autoComplete="nickname" /><button className="random-name" type="button" aria-label={language==="zh"?"随机生成名字":"Generate a name"} title={language==="zh"?"随机起名":"Random name"} onClick={() => setNickname(nicknames[Math.floor(Math.random() * nicknames.length)])}>✣</button></div>
+            <button className="enter-button" type="button" onClick={enterMarket}>{t.enter} <span>→</span></button>
+            <p className="join-foot">{t.joinNote}</p>
           </section>
         </div>
       )}
 
       {vendorIndex !== null && (
-        <div className="vendor-backdrop" onClick={() => setVendorIndex(null)}>
-          <section className="dialogue-card vendor-dialogue-card" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-            <button className="vendor-close" aria-label="关闭摊位介绍" onClick={() => setVendorIndex(null)}>×</button>
-            <div className="dialogue-speaker"><div className="dialogue-portrait" style={portraitStyle(vendorIndex % 6)} /><div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{vendors[vendorIndex]?.title}</h3><p className="dialogue-role">摊主 · 欢迎来到我的小屋</p></div></div>
-            <div className="speech-bubble">你好呀！{vendors[vendorIndex]?.description}</div>
-            <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>购买一份 · ${prices[vendorIndex]}</button>
-          </section>
-        </div>
+        <section className="dialogue-card game-dialogue vendor-game-dialogue" role="dialog" aria-modal="false">
+          <button className="dialogue-end" aria-label={t.close} onClick={() => setVendorIndex(null)}>×</button>
+          <div className="dialogue-line"><div className="dialogue-portrait" style={portraitStyle((vendorIndex+1)%6)} /><div><div className="eyebrow">A LITTLE MARKET STOP</div><h3>{(language==="zh"?vendors[vendorIndex]?.title:vendorEnglish[vendorIndex])}</h3><p className="dialogue-role">{t.seller}</p></div></div>
+          <p className="speech-bubble vendor-speech">{(language==="zh"?vendors[vendorIndex]?.description:descriptionEnglish[vendorIndex])}</p>
+          <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>{t.buy} · ${prices[vendorIndex]}</button>
+        </section>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
