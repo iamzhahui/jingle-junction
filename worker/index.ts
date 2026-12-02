@@ -1,3 +1,4 @@
+import { handleFerrisWheel } from "./ferris-wheel";
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
@@ -7,6 +8,9 @@ const worker = {
     const url = new URL(request.url);
     if (url.pathname === "/api/ably-token") {
       return issueAblyToken(request, env.ABLY_API_KEY);
+    }
+    if (url.pathname === "/api/ferris-wheel") {
+      return handleFerrisWheel(request, env.DB, allowedRooms);
     }
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and

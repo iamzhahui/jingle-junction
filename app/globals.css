@@ -158,6 +158,51 @@ button { cursor: pointer; }
 .lang-button { width:52px; font:12px Arial,sans-serif; }
 @media(max-width:760px){.game-dialogue{bottom:145px;padding:14px;width:calc(100% - 22px)}.dialogue-line .dialogue-portrait{width:58px;height:65px;flex-basis:58px}.game-dialogue .speech-bubble{padding:12px;font-size:13px}.game-dialogue h3{font-size:17px}.vendor-game-dialogue{bottom:90px}}
 
+.nearby-action button:disabled { opacity: .7; cursor: default; }
+.wheel-capacity { display: block; margin-top: 4px; color: #dfc391; font-variant-numeric: tabular-nums; }
+
+.topbar {width:calc(100% - 24px);left:12px;right:12px;display:flex;align-items:flex-start;gap:8px;}
+.brand-lockup {display:none!important}
+.topbar .market-card {width:230px}
+.topbar > :last-child {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
+.bottom-hud {top:16px;bottom:auto;right:auto;width:220px;pointer-events:none}
+.bottom-hud .market-card {width:220px;height:100px;box-sizing:border-box}
+.hud-toggle {position:absolute;top:120px;left:18px;z-index:20;width:32px;height:32px;border:1px solid #c6b88d;border-radius:50%;background:#182c3b;color:#ffe2ab}
+.hud-hidden .bottom-hud {display:none}
+.game-dialogue {background:transparent;box-shadow:none;padding:0;bottom:160px}
+.game-dialogue > .eyebrow,.game-dialogue > h3 {display:none}
+.dialogue-line .dialogue-portrait {width:120px;height:155px;flex-basis:120px;background-color:transparent;border:0}
+.game-dialogue .speech-bubble {background:#f4e6c9;color:#453b2c;min-height:105px;padding-bottom:48px;border:2px solid #c29b55}
+.game-dialogue .vendor-action {position:absolute;bottom:12px;right:18px;width:110px;margin:0}
+.join-card {height:680px;box-sizing:border-box}
+.join-card h1 {min-height:76px}
+.join-card > p {min-height:48px}
+.join-language {width:66px;height:38px}
+.hud-pill {width:90px;box-sizing:border-box}
+@media(max-width:760px){
+ .topbar {padding:0;margin:0;top:14px;left:246px;width:calc(100% - 258px)}
+ .topbar > :last-child {width:100%}
+ .icon-button {width:34px;height:34px;flex-shrink:0}
+ .bottom-hud {left:12px;top:14px;width:220px}
+ .market-card h2 {font-size:13px}
+ .hud-pill {width:76px;font-size:9px}
+ .join-card {height:650px;width:calc(100% - 24px);padding:22px}
+ .join-card h1 {font-size:26px;min-height:64px}
+ .game-dialogue {width:calc(100% - 24px)}
+ .dialogue-line .dialogue-portrait {width:100px;height:140px;flex-basis:100px}
+}
+.join-copy {height:48px;margin-top:8px!important}
+.join-kicker {height:36px}
+.join-card .avatar-choice {height:100px}
+@media(max-width:760px){
+ .topbar {left:auto;right:10px;width:142px}
+ .hud-actions {display:grid!important;grid-template-columns:repeat(3, 38px);gap:5px!important}
+ .hud-actions .hud-pill {grid-column:span 3;width:124px;height:30px}
+ .join-card {height:660px;max-height:calc(100dvh - 24px);overflow:auto}
+ .bottom-hud,.bottom-hud .market-card {width:200px}
+ .game-dialogue .dialogue-end {top:-14px}
+}
+
 /* HUD owns its grid: controls never shrink into vertical text. */
 .topbar { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; }
 .brand-lockup { flex:0 1 auto; min-width:0; }
@@ -192,3 +237,11 @@ button { cursor: pointer; }
 @media(max-height:500px) and (orientation:landscape) { .topbar { display:flex; } .hud-actions { display:flex; width:auto; margin-left:auto; } .hud-actions .hud-pill { font-size:12px; } .hud-actions .icon-button { width:36px; height:36px; } .bottom-hud { bottom:12px; } .market-card { padding:8px 12px; } .mobile-stick { width:90px; height:90px; } }
 
 .scene-loading { position:absolute; inset:0; display:grid; place-items:center; color:#ffe2a3; font:16px Arial,sans-serif; }
+
+/* Reset obsolete fixed sidebar sizes from the previous mobile revision. */
+.topbar { width:auto; left:16px; right:16px; }
+.bottom-hud { top:auto; bottom:max(22px,env(safe-area-inset-bottom)); width:auto; }
+.bottom-hud .market-card { width:auto; height:auto; }
+.hud-actions .hud-pill { width:auto; }
+.hud-toggle { top:auto; bottom:150px; }
+@media(max-width:760px){.topbar{left:10px;right:10px;width:auto}.hud-actions{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));width:100%!important;gap:6px!important}.hud-actions .hud-pill{width:auto;height:38px;grid-column:span 3}.bottom-hud{top:auto;left:10px;right:138px;width:auto}.bottom-hud .market-card{width:100%;height:auto}.hud-toggle{bottom:122px;top:auto}.control-hint{display:none}}
