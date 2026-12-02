@@ -749,7 +749,7 @@ export default function MarketScene({
       } else if (activityRef.current) {
         if (!actionStart) {
           actionStart = now;
-          skiOffset = 0;
+          skiOffset = (Math.random()-.5)*2;
         }
         const elapsed = (now - actionStart) / 1000;
         const activity = activityRef.current;

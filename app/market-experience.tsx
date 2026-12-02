@@ -79,6 +79,7 @@ export default function MarketExperience() {
   const [queueNotice,setQueueNotice]=useState("");
   const seenEvents=useRef(new Set<string>());
   const ackEvents=useRef<string[]>([]);
+  const giftTransfers=useRef(new Map<string,string>());
   const launchTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const socialReceive=useRef<(events:SocialEvent[])=>void>(()=>{});
   const [hudVisible, setHudVisible] = useState(true);
@@ -238,7 +239,7 @@ export default function MarketExperience() {
     if(!controller.signal.aborted)timer=setTimeout(sync,650);};void sync();
     const leave=()=>navigator.sendBeacon("/api/market-room",new Blob([JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,leave:true})],{type:"application/json"}));
     window.addEventListener("pagehide",leave);
-    return()=>{leave();window.removeEventListener("pagehide",leave);controller.abort();clearTimeout(timer);playersRef.current.clear();setPeers([]);setMessages([]);setInvitations([]);seenEvents.current.clear();ackEvents.current=[];if(launchTimer.current)clearTimeout(launchTimer.current);};
+    return()=>{leave();window.removeEventListener("pagehide",leave);controller.abort();clearTimeout(timer);playersRef.current.clear();setPeers([]);setMessages([]);setInvitations([]);seenEvents.current.clear();ackEvents.current=[];if(launchTimer.current)clearTimeout(launchTimer.current);launchTimer.current=null;setQueueNotice("");};
   },[joined,transport,room,guestName,avatar]);
   useEffect(() => {
     if (!joined || transport!=="ably") return;
@@ -433,7 +434,8 @@ export default function MarketExperience() {
   };
   const sendGift=async(gift:Gift,to:string)=>{
     if(socialBusy)return;setSocialBusy(true);
-    try{await socialRequest({id:`gift-${gift.id}`,kind:"gift",to,item:gift});setGifts(items=>items.filter(g=>g.id!==gift.id));setGiftFlight(peers.find(p=>p.id===to)?.name??"🎁");setTimeout(()=>setGiftFlight(""),1800);}catch{showToast(language==="zh"?"赠送未成功，对方可能已离线":"Gift failed. Your friend may be offline.");}finally{setSocialBusy(false);}
+    const transfer=giftTransfers.current.get(gift.id)??makeGuestId();giftTransfers.current.set(gift.id,transfer);
+    try{await socialRequest({id:transfer,kind:"gift",to,item:gift});giftTransfers.current.delete(gift.id);setGifts(items=>items.filter(g=>g.id!==gift.id));setGiftFlight(peers.find(p=>p.id===to)?.name??"🎁");setTimeout(()=>setGiftFlight(""),1800);}catch{showToast(language==="zh"?"赠送未成功，对方可能已离线":"Gift failed. Your friend may be offline.");}finally{setSocialBusy(false);}
   };
   const sendChat=async()=>{
     const text=chatText.trim();if(!text||socialBusy)return;setSocialBusy(true);const id=makeGuestId();
