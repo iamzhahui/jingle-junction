@@ -1,8 +1,9 @@
 "use client";
 
 import { Realtime } from "ably";
-import { useCallback, useEffect, useRef, useState } from "react";
-import MarketScene, { type AvatarId, type PlayerState } from "./market-scene";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import type { AvatarId, PlayerState } from "./market-scene";
+const MarketScene = lazy(() => import("./market-scene"));
 
 const avatarChoices: { id: AvatarId; title: string; subtitle: string; icon: string }[] = [
   { id: "santa", title: "Santa", subtitle: "圣诞老人", icon: "🎅" },
@@ -332,7 +333,7 @@ export default function MarketExperience() {
   return (
     <main className="market-shell">
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} />}
+      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language === "zh" ? "正在点亮集市…" : "Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 

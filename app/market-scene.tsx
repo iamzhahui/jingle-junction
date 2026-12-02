@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type AvatarId = "santa" | "elf" | "reindeer" | "snowman" | "gingerbread" | "visitor";
 export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; z: number; facing: number };
@@ -445,9 +446,12 @@ export default function MarketScene({
     scene.fog = new THREE.FogExp2(0x172538, 0.014);
     const camera = new THREE.PerspectiveCamera(46, mount.clientWidth / mount.clientHeight, 0.1, 180);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
+    const mobile = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile ? 1 : 1.35));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !mobile;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -595,7 +599,7 @@ export default function MarketScene({
     sleigh.position.set(-30,17,-10);
     scene.add(sleigh);
 
-    const snowCount = 800;
+    const snowCount = mobile ? 240 : 500;
     const snowPositions = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
       snowPositions[i * 3] = (Math.random() - 0.5) * 80;
@@ -606,6 +610,25 @@ export default function MarketScene({
     snowGeometry.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
     const snowflakes = new THREE.Points(snowGeometry, new THREE.PointsMaterial({ color: 0xf6f1e8, size: 0.09, transparent: true, opacity: 0.74, sizeAttenuation: true }));
     scene.add(snowflakes);
+
+    // Batch static props by matching material and vertex layout. Preserve raycast targets.
+    scene.updateMatrixWorld(true);
+    const batches = new Map<string, {material:THREE.Material; geometries:THREE.BufferGeometry[]; meshes:THREE.Mesh[]}>();
+    const dynamicRoots = new Set<THREE.Object3D>([sleigh,...fireworks]);
+    scene.traverse((object)=>{
+      if(!(object instanceof THREE.Mesh) || Array.isArray(object.material) || hitTargets.includes(object) || object===snow || object===rink) return;
+      let parent:THREE.Object3D|null=object;
+      while(parent){if(dynamicRoots.has(parent)) return;parent=parent.parent;}
+      const material=object.material as THREE.MeshStandardMaterial;
+      if(material.map) return;
+      const key=JSON.stringify([material.type,material.color?.getHex(),material.emissive?.getHex(),material.emissiveIntensity,material.roughness,material.metalness,material.side,material.transparent,material.opacity,Object.keys(object.geometry.attributes).sort()]);
+      let batch=batches.get(key);if(!batch){batch={material,geometries:[],meshes:[]};batches.set(key,batch);}
+      const geometry=object.geometry.clone();geometry.applyMatrix4(object.matrixWorld);batch.geometries.push(geometry);batch.meshes.push(object);
+    });
+    batches.forEach(({material,geometries,meshes})=>{
+      if(meshes.length>1){const geometry=mergeGeometries(geometries,false);if(geometry){const merged=new THREE.Mesh(geometry,material);merged.castShadow=meshes.some(m=>m.castShadow);merged.receiveShadow=true;scene.add(merged);meshes.forEach(m=>{m.removeFromParent();m.geometry.dispose();if(m.material!==material)(m.material as THREE.Material).dispose();});}}
+      geometries.forEach(g=>g.dispose());
+    });
 
     const local = makeAvatar(avatar, name);
     local.position.set(0.2, 0, 21);
@@ -685,7 +708,10 @@ export default function MarketScene({
     let lastZoneCheck = 0;
     let actionStart = 0;
     const target = new THREE.Vector3();
+    let lastRendered=0;
     const animate = (now: number) => {
+      if(document.hidden || now-lastRendered < (mobile ? 1000/30 : 1000/60)-1){animation=requestAnimationFrame(animate);return;}
+      lastRendered=now;
       const dt = Math.min(0.05, (now - previous) / 1000);
       previous = now;
       const input = controls.current;
