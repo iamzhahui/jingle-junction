@@ -46,6 +46,7 @@ const greetings = [
   "去滑雪场试试吧！慢慢转弯，别撞到松树。",
 ];
 const greetingsEn = ["Good evening! I come for the lights each year. The star on the tree is my favorite.","Many American Christmas markets serve warm cider and gingerbread. Follow the smell.","Hear the bells? The snowman slide is just down the lane.","I'm choosing a gift. Giving one to a friend feels even better than receiving one.","When the tree lights up, the whole village seems to glow.","Try the ski hill! Take your turns gently and watch for the pines."];
+type SocialEvent={id:string;from:string;name:string;kind:string;text?:string;item?:Gift;activity?:"ski"|"slide"|"wheel";startsAt?:number};
 function portraitStyle(index: number) {
   return {
     backgroundPosition: `${(index % 3) * 50}% ${Math.floor(index / 3) * 100}%`,
@@ -69,6 +70,17 @@ function makeGuestId() {
 }
 
 export default function MarketExperience() {
+  const [chatOpen,setChatOpen]=useState(false);
+  const [chatText,setChatText]=useState("");
+  const [messages,setMessages]=useState<{id:string;name:string;text:string}[]>([]);
+  const [invitations,setInvitations]=useState<SocialEvent[]>([]);
+  const [peers,setPeers]=useState<PlayerState[]>([]);
+  const [socialBusy,setSocialBusy]=useState(false);
+  const [queueNotice,setQueueNotice]=useState("");
+  const seenEvents=useRef(new Set<string>());
+  const ackEvents=useRef<string[]>([]);
+  const launchTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const socialReceive=useRef<(events:SocialEvent[])=>void>(()=>{});
   const [hudVisible, setHudVisible] = useState(true);
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
   const [language,setLanguage]=useState<"zh"|"en">("zh");
@@ -214,16 +226,19 @@ export default function MarketExperience() {
     return()=>{cancelled=true;setTransport("checking");};
   },[joined,room]);
   useEffect(()=>{
-    if(!joined||transport!=="http")return;
+    if(!joined||transport==="checking")return;
     const controller=new AbortController(); let timer:ReturnType<typeof setTimeout>;
     const sync=async()=>{try{
-      const response=await fetch("/api/market-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current}),signal:controller.signal});
+      const response=await fetch("/api/market-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,ack:ackEvents.current.slice(-40)}),signal:controller.signal});
       if(!response.ok)throw new Error("Room unavailable");
-      const data=await response.json() as {players:PlayerState[]};
+      const data=await response.json() as {players:PlayerState[];events:SocialEvent[]};
+      socialReceive.current(data.events??[]);setPeers(data.players.filter(p=>p.id!==playerRef.current.id));
       playersRef.current=new Map(data.players.filter(p=>p.id!==playerRef.current.id).map(p=>[p.id,p]));setOnlineCount(data.players.length);setConnection("online");
     }catch{if(!controller.signal.aborted)setConnection("offline");}
     if(!controller.signal.aborted)timer=setTimeout(sync,650);};void sync();
-    return()=>{controller.abort();clearTimeout(timer);playersRef.current.clear();};
+    const leave=()=>navigator.sendBeacon("/api/market-room",new Blob([JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,leave:true})],{type:"application/json"}));
+    window.addEventListener("pagehide",leave);
+    return()=>{leave();window.removeEventListener("pagehide",leave);controller.abort();clearTimeout(timer);playersRef.current.clear();setPeers([]);setMessages([]);setInvitations([]);seenEvents.current.clear();ackEvents.current=[];if(launchTimer.current)clearTimeout(launchTimer.current);};
   },[joined,transport,room,guestName,avatar]);
   useEffect(() => {
     if (!joined || transport!=="ably") return;
@@ -258,7 +273,7 @@ export default function MarketExperience() {
             facing: Number.isFinite(state.facing) ? Number(state.facing) : 0,
           });
         }
-        playersRef.current = next;
+        if(transport!=="ably")playersRef.current = next;
         setOnlineCount(members.length);
       } catch {
         // The presence snapshot is retried by later sync events.
@@ -271,9 +286,10 @@ export default function MarketExperience() {
       const current = playersRef.current.get(message.clientId);
       if (!current) return;
       current.x = Number.isFinite(payload.x) ? Number(payload.x) : current.x;
-      current.y = Number.isFinite(payload.y) ? Math.max(0, Math.min(12, Number(payload.y))) : 0;
+      current.y = Number.isFinite(payload.y) ? Math.max(0, Math.min(35, Number(payload.y))) : 0;
       current.z = Number.isFinite(payload.z) ? Number(payload.z) : current.z;
       current.facing = Number.isFinite(payload.facing) ? Number(payload.facing) : current.facing;
+      current.pose=payload.pose;
     };
 
     channel.presence.subscribe(["enter", "leave", "update", "present"], presenceHandler);
@@ -395,27 +411,46 @@ export default function MarketExperience() {
     }
   };
 
-  const play = (kind: "ski" | "slide" | "dance") => {
-    if (activityRef.current || boardingRef.current) return;
-    activityRef.current = kind;
-    setActivity(kind);
-    const duration = kind === "ski" ? 7000 : 4500;
-    window.setTimeout(() => earn(kind, kind === "ski" ? 5 : kind === "slide" ? 3 : 2), duration);
-    if (kind === "ski") showToast(language === "zh" ? "从山顶出发！用 A / D、方向键或摇杆转向。" : "Ski from the summit! Steer with A / D, arrow keys or the joystick.");
-    if (kind === "slide") showToast(language === "zh" ? "坐稳啦，雪人滑梯出发！" : "Hold tight — down the snowman slide!");
+  const socialRequest=async(action:Record<string,unknown>)=>{
+    const response=await fetch("/api/market-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,action})});
+    if(!response.ok)throw new Error("Social action unavailable");
+    const data=await response.json() as {events:SocialEvent[];startsAt?:number;serverNow:number};socialReceive.current(data.events??[]);return data;
   };
-
-  const sendGift = (gift:Gift,to:string) => {
-    const peer=playersRef.current.get(to);
-    if(!peer || !channelRef.current){showToast(language==="zh"?"朋友暂时不在线。":"Your friend is not online right now.");return;}
-    void channelRef.current.publish("gift",{to,from:guestName,item:gift}).then(()=>{
-      setGifts((items)=>items.filter((item)=>item.id!==gift.id));
-      setGiftFlight(peer.name);
-      window.setTimeout(()=>setGiftFlight(""),1800);
-      showToast(language==="zh"?`你把礼物递给了 ${peer.name} 🎁`:`You handed a gift to ${peer.name} 🎁`);
-    }).catch(()=>showToast(language==="zh"?"赠送未成功，请稍后再试。":"Could not send the gift. Please try again."));
+  socialReceive.current=(events)=>{for(const event of events){
+    if(seenEvents.current.has(event.id))continue;seenEvents.current.add(event.id);ackEvents.current.push(event.id);
+    if(event.kind==="chat")setMessages(items=>[...items,{id:event.id,name:event.name,text:event.text??""}].slice(-50));
+    if(event.kind==="gift"&&event.item){const item=event.item;setGifts(items=>items.some(g=>g.id===item.id)?items:[...items,item]);setGiftFlight(event.name);setTimeout(()=>setGiftFlight(""),1800);showToast(`${event.name} 🎁 ${item.title}`);}
+    if(event.kind==="invite")setInvitations(items=>[...items,event].slice(-5));
+  }};
+  const beginPlay=(kind:"ski"|"slide"|"dance")=>{
+    if(activityRef.current)return;setQueueNotice("");activityRef.current=kind;setActivity(kind);
+    window.setTimeout(()=>earn(kind,kind==="ski"?5:kind==="slide"?3:2),kind==="ski"?7000:4500);
   };
-
+  const play=async(kind:"ski"|"slide"|"dance")=>{
+    if(activityRef.current||boardingRef.current||launchTimer.current)return;
+    if(kind!=="slide"){beginPlay(kind);return;}
+    try{const data=await socialRequest({id:makeGuestId(),kind:"slide"});const delay=Math.max(0,(data.startsAt??data.serverNow)-data.serverNow);setQueueNotice(language==="zh"?`滑梯已排队，约 ${Math.ceil(delay/1000)} 秒后出发`:`Slide queued · departing in ${Math.ceil(delay/1000)}s`);launchTimer.current=setTimeout(()=>{launchTimer.current=null;beginPlay("slide");},delay);}catch{showToast(language==="zh"?"暂时无法排队，请重试":"Queue unavailable. Try again.");}
+  };
+  const sendGift=async(gift:Gift,to:string)=>{
+    if(socialBusy)return;setSocialBusy(true);
+    try{await socialRequest({id:`gift-${gift.id}`,kind:"gift",to,item:gift});setGifts(items=>items.filter(g=>g.id!==gift.id));setGiftFlight(peers.find(p=>p.id===to)?.name??"🎁");setTimeout(()=>setGiftFlight(""),1800);}catch{showToast(language==="zh"?"赠送未成功，对方可能已离线":"Gift failed. Your friend may be offline.");}finally{setSocialBusy(false);}
+  };
+  const sendChat=async()=>{
+    const text=chatText.trim();if(!text||socialBusy)return;setSocialBusy(true);const id=makeGuestId();
+    try{await socialRequest({id,kind:"chat",text});setMessages(items=>[...items,{id,name:guestName,text}].slice(-50));setChatText("");}catch{showToast(language==="zh"?"消息未发送，请重试":"Message not sent. Try again.");}finally{setSocialBusy(false);}
+  };
+  const invite=async(kind:"ski"|"slide"|"wheel")=>{
+    if(socialBusy||!peers.length)return;setSocialBusy(true);
+    try{const id=makeGuestId();const data=await socialRequest({id,kind:"invite",activity:kind});setInvitations(items=>[...items,{id,from:playerRef.current.id,name:guestName,kind:"invite",activity:kind,startsAt:data.startsAt}]);showToast(language==="zh"?"邀请已发出，等朋友加入后一起出发":"Invitation sent. Let your friends join, then start together.");}catch{showToast(language==="zh"?"邀请未发送":"Invitation failed");}finally{setSocialBusy(false);}
+  };
+  const joinInvitation=(invitation:SocialEvent)=>{
+    if(invitation.startsAt && Date.now()>invitation.startsAt+15000){setInvitations(items=>items.filter(e=>e.id!==invitation.id));showToast(language==="zh"?"邀请已过期，请重新相约":"Invite expired. Send a new one.");return;}
+    if(activityRef.current||launchTimer.current){showToast(language==="zh"?"请先完成当前项目":"Finish your current activity first");return;}
+    setInvitations(items=>items.filter(e=>e.id!==invitation.id));
+    if(invitation.activity==="wheel"){void boardWheel();return;}
+    if(invitation.activity==="slide"){void play("slide");return;}
+    const delay=Math.max(0,(invitation.startsAt??Date.now())-Date.now());setQueueNotice(language==="zh"?"已加入滑雪，等待一起出发":"Ski group joined · waiting for departure");launchTimer.current=setTimeout(()=>{launchTimer.current=null;beginPlay("ski");},delay);
+  };
 
   const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -471,6 +506,7 @@ export default function MarketExperience() {
               }}>♙</button>
             </div>
           </header>
+          <button className="chat-toggle" onClick={()=>setChatOpen(!chatOpen)}>{language==="zh"?"在线聊天 / 结伴":"Chat / Together"} · {peers.length}</button>
           <div className="bottom-hud">
             <div className="market-card"><span className="eyebrow">{language==="zh"?"今夜 · 集市广场":"TONIGHT AT THE SQUARE"}</span><h2>{room === "main-square" ? t.title : `${language==="zh"?"集市小屋":"Market Cabin"} ${room.slice(-2)}`}</h2><p>{t.subtitle}</p></div>
             <div className="control-hint">{t.move}</div>
@@ -521,7 +557,7 @@ export default function MarketExperience() {
       </section>}
       {drink && <div className="drink-action"><span>🍷 {language==="zh"?"热红酒在手":"Mulled wine in hand"}</span><button onClick={()=>{setDrink(false);showToast(language==="zh"?"举杯、轻轻抿一口，肉桂香暖到了心里。":"You raise your cup and savor the cinnamon warmth.");}}>{language==="zh"?"举杯喝一口":"Take a sip"}</button></div>}
       {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
-      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{[...playersRef.current.values()].length>0?<select defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{[...playersRef.current.values()].map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
+      {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{peers.length>0?<select disabled={socialBusy} defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{peers.map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
       {!joined && (
         <div className="join-backdrop">
@@ -549,6 +585,17 @@ export default function MarketExperience() {
           <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>{t.buy} · ${prices[vendorIndex]}</button>
         </section>
       )}
+      {joined && chatOpen && <section className="social-panel" aria-label={language==="zh"?"在线聊天":"Online chat"}>
+        <header><strong>{language==="zh"?"集市里的朋友":"Market friends"}</strong><button onClick={()=>setChatOpen(false)} aria-label="Close">×</button></header>
+        <p className="social-note">{language==="zh"?"聊天仅保留在本次在线会话，关闭后不恢复。":"Chat lasts only for this visit. It will not return after closing."}</p>
+        <div className="social-peers">{peers.length?peers.map(peer=><span key={peer.id}>{peer.name}</span>):(language==="zh"?"等一位朋友进入同一房间":"Waiting for a friend in this room")}</div>
+        <div className="social-invites">{(["wheel","slide","ski"] as const).map(kind=><button disabled={socialBusy||!peers.length} key={kind} onClick={()=>void invite(kind)}>{language==="zh"?({wheel:"约坐摩天轮",slide:"约滑滑梯",ski:"约滑雪"}[kind]):({wheel:"Invite: wheel",slide:"Invite: slide",ski:"Invite: ski"}[kind])}</button>)}</div>
+        <div className="chat-messages" aria-live="polite">{messages.map(message=><p key={message.id}><b>{message.name}</b> {message.text}</p>)}</div>
+        <form onSubmit={e=>{e.preventDefault();void sendChat();}}><input value={chatText} maxLength={200} onChange={e=>setChatText(e.target.value)} placeholder={language==="zh"?"和同房间的朋友说句话…":"Say hello to the room…"}/><button disabled={socialBusy||!chatText.trim()}>{language==="zh"?"发送":"Send"}</button></form>
+        <button className="social-bag" onClick={()=>setBagOpen(true)}>{language==="zh"?"打开背包送礼物":"Open gifts to give"}</button>
+      </section>}
+      {joined && invitations.map(invitation=><div className="group-invitation" key={invitation.id}><span>{invitation.name} · {language==="zh"?({wheel:"邀请一起坐摩天轮",slide:"邀请一起滑滑梯",ski:"邀请一起滑雪"}[invitation.activity??"ski"]):`Let's ${invitation.activity} together`}</span><button onClick={()=>joinInvitation(invitation)}>{language==="zh"?"加入":"Join"}</button><button onClick={()=>setInvitations(items=>items.filter(e=>e.id!==invitation.id))} aria-label="Dismiss">×</button></div>)}
+      {joined && queueNotice && <div className="queue-notice">{queueNotice}</div>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
   );

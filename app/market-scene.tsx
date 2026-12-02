@@ -850,6 +850,8 @@ export default function MarketScene({
         group.position.y = THREE.MathUtils.damp(group.position.y, peer.y ?? 0, 8, dt);
         group.position.z = THREE.MathUtils.damp(group.position.z, peer.z, 8, dt);
         group.rotation.y = peer.facing;
+        group.scale.setScalar(peer.pose==="wheel"?.51:1);
+        (group.userData.skiBoards as THREE.Mesh[]).forEach(board=>board.visible=peer.pose==="ski");
         const seated=peer.pose==="rest";
         (group.userData.seatedLegs as THREE.Mesh[]).forEach(leg=>leg.visible=seated);
         (group.userData.walkParts as THREE.Object3D[]).forEach((part,index)=>{if(index%2){part.position.z=seated?.48:.08;part.position.y=seated?.14:.11;}else part.rotation.x=seated?-.8:0;});
@@ -895,8 +897,9 @@ export default function MarketScene({
       sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
 
       if (riding) {
-        cameraTarget.set(local.position.x*.3+3, Math.max(12,local.position.y+3), -29);
-        target.set(0, 20, -59);
+        // External panorama: keep the complete turning wheel below the fireworks.
+        cameraTarget.set(19, 14, -9);
+        target.set(0, 15, -43);
       } else if (activityRef.current === "ski") {
         cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
         target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
