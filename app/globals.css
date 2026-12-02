@@ -245,3 +245,12 @@ button { cursor: pointer; }
 .hud-actions .hud-pill { width:auto; }
 .hud-toggle { top:auto; bottom:150px; }
 @media(max-width:760px){.topbar{left:10px;right:10px;width:auto}.hud-actions{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));width:100%!important;gap:6px!important}.hud-actions .hud-pill{width:auto;height:38px;grid-column:span 3}.bottom-hud{top:auto;left:10px;right:138px;width:auto}.bottom-hud .market-card{width:100%;height:auto}.hud-toggle{bottom:122px;top:auto}.control-hint{display:none}}
+
+/* Conversation actions belong below the text, with a solid readable treatment. */
+.game-dialogue .vendor-action {position:static;display:block;margin:10px 0 0 auto;width:max-content;max-width:100%;min-width:118px;padding:10px 20px;height:auto;min-height:44px;background:#754526;border:1px solid #ffe1a3;color:#fff8e9;font:600 15px/1.4 Arial,sans-serif;box-shadow:0 3px 12px #0004;}
+.dialogue-line .dialogue-portrait,.dialogue-portrait,.self-portrait {background-color:transparent!important;box-shadow:none!important;border:0!important;outline:none!important;border-radius:0!important;}
+.game-dialogue .speech-bubble {padding:18px 22px;min-height:85px;}
+.bottom-hud {top:max(18px,env(safe-area-inset-top));bottom:auto;left:16px;right:auto;max-width:320px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;}
+.hud-toggle {top:165px;bottom:auto;left:18px;}
+.control-hint {white-space:normal;line-height:1.5;}
+@media(max-width:760px){.bottom-hud{top:112px;bottom:auto;left:10px;right:auto;max-width:210px}.bottom-hud .market-card{width:auto}.hud-toggle{top:205px;bottom:auto;left:12px}.game-dialogue .vendor-action{font-size:14px}.game-dialogue{bottom:145px}}

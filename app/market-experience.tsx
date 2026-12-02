@@ -106,6 +106,7 @@ export default function MarketExperience() {
   const wheelRider = useRef("");
   const wheelState = useRef<WheelState | null>(null);
   const earnedAtRef = useRef<Record<string,number>>({});
+  const [transport,setTransport]=useState<"checking"|"ably"|"http">("checking");
   const channelRef = useRef<ReturnType<Realtime["channels"]["get"]>|null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -116,7 +117,7 @@ export default function MarketExperience() {
   const onVendor = useCallback((index: number) => setVendorIndex(index), []);
   const onNearby = useCallback((target: NearbyTarget | null) => setNearby(target), []);
   const onPosition = useCallback((x: number, y: number, z: number, facing: number) => {
-    Object.assign(positionRef.current, { x, y, z, facing });
+    Object.assign(positionRef.current, { x, y, z, facing,pose:activityRef.current??"walk" });
   }, []);
   const acceptWheelStatus = useCallback((status: WheelStatus, clockOffset: number) => {
     if (status.serverNow < (wheelState.current?.status.serverNow ?? 0)) return;
@@ -206,9 +207,27 @@ export default function MarketExperience() {
     };
   }, [joined]);
 
+  useEffect(()=>{
+    if(!joined)return;
+    let cancelled=false; const id=makeGuestId(); playerRef.current.id=id;
+    fetch(`/api/ably-token?room=${encodeURIComponent(room)}&clientId=${id}`).then(r=>{if(!cancelled)setTransport(r.ok?"ably":"http");}).catch(()=>{if(!cancelled)setTransport("http");});
+    return()=>{cancelled=true;setTransport("checking");};
+  },[joined,room]);
+  useEffect(()=>{
+    if(!joined||transport!=="http")return;
+    const controller=new AbortController(); let timer:ReturnType<typeof setTimeout>;
+    const sync=async()=>{try{
+      const response=await fetch("/api/market-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current}),signal:controller.signal});
+      if(!response.ok)throw new Error("Room unavailable");
+      const data=await response.json() as {players:PlayerState[]};
+      playersRef.current=new Map(data.players.filter(p=>p.id!==playerRef.current.id).map(p=>[p.id,p]));setOnlineCount(data.players.length);setConnection("online");
+    }catch{if(!controller.signal.aborted)setConnection("offline");}
+    if(!controller.signal.aborted)timer=setTimeout(sync,650);};void sync();
+    return()=>{controller.abort();clearTimeout(timer);playersRef.current.clear();};
+  },[joined,transport,room,guestName,avatar]);
   useEffect(() => {
-    if (!joined) return;
-    const id = makeGuestId();
+    if (!joined || transport!=="ably") return;
+    const id = playerRef.current.id;
     playerRef.current = { id, name: guestName, avatar, x: positionRef.current.x, z: positionRef.current.z, facing: 0 };
     setConnection("connecting");
     const authUrl = `/api/ably-token?room=${encodeURIComponent(room)}&clientId=${encodeURIComponent(id)}`;
@@ -301,7 +320,7 @@ export default function MarketExperience() {
       playersRef.current.clear();
       setOnlineCount(0);
     };
-  }, [joined, guestName, avatar, room, showToast]);
+  }, [joined, guestName, avatar, room, showToast,transport]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -309,6 +328,13 @@ export default function MarketExperience() {
     if (audioEnabled) void audio.play().catch(() => setAudioEnabled(false));
     else audio.pause();
   }, [audioEnabled, trackIndex]);
+
+  useEffect(()=>{
+    if(activity!=="wheel")return;
+    const context=new AudioContext();void context.resume();
+    const boom=()=>{if(context.state!=="running")return;const duration=1.4,buffer=context.createBuffer(1,context.sampleRate*duration,context.sampleRate),samples=buffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*Math.exp(-i/(context.sampleRate*.25));const source=context.createBufferSource();source.buffer=buffer;const filter=context.createBiquadFilter();filter.type="lowpass";filter.frequency.value=650;const gain=context.createGain();gain.gain.value=.16;source.connect(filter).connect(gain).connect(context.destination);source.start();};
+    boom();const timer=setInterval(boom,1700);return()=>{clearInterval(timer);void context.close();};
+  },[activity]);
 
   const enterMarket = () => {
     const cleaned = safeNickname(nickname) || nicknames[Math.floor(Math.random() * nicknames.length)];
@@ -454,6 +480,7 @@ export default function MarketExperience() {
           {connection === "offline" && <div className="connection-note">{language==="zh"?"实时房间暂不可用 · 你仍可以先逛一圈":t.offline}</div>}
         </>
       )}
+      {activity === "rest" && <div className="nearby-action"><button onClick={()=>{activityRef.current=null;setActivity(null);}}>{language==="zh"?"起身继续逛":"Stand up"}</button></div>}
       {activity === "wheel" && (
         <div className="nearby-action" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
       )}
@@ -470,14 +497,15 @@ export default function MarketExperience() {
           </div>
         ) : (
           <div className="nearby-action">
-            <span>{nearby.kind === "ski" ? t.skiName : nearby.kind === "slide" ? t.slideName : nearby.kind === "tree" ? t.title : nearby.kind === "vendor" ? (language === "zh" ? vendors[nearby.index ?? 0].title : vendorEnglish[nearby.index ?? 0]) : t.npc}</span>
+            <span>{nearby.kind === "ski" ? t.skiName : nearby.kind === "slide" ? t.slideName : nearby.kind === "bench" ? (language==="zh"?"公园长椅":"Park bench") : nearby.kind === "tree" ? t.title : nearby.kind === "vendor" ? (language === "zh" ? vendors[nearby.index ?? 0].title : vendorEnglish[nearby.index ?? 0]) : t.npc}</span>
             <button onClick={() => {
               if (nearby.kind === "npc") {
                 setDialogueStep(0);
                 setDialogue((language === "zh" ? greetings : greetingsEn)[(nearby.index ?? 0) % greetings.length]);
               } else if (nearby.kind === "vendor") setVendorIndex(nearby.index ?? 0);
+              else if(nearby.kind === "bench"){activityRef.current="rest";setActivity("rest");}
               else if (nearby.kind !== "wheel") play(nearby.kind === "tree" ? "dance" : nearby.kind);
-            }}>{nearby.kind === "ski" ? t.ski : nearby.kind === "slide" ? t.slide : nearby.kind === "vendor" ? t.vendor : nearby.kind === "tree" ? t.dance : t.greet}</button>
+            }}>{nearby.kind === "ski" ? t.ski : nearby.kind === "slide" ? t.slide : nearby.kind === "vendor" ? t.vendor : nearby.kind === "bench" ? (language==="zh"?"坐下休息":"Sit down") : nearby.kind === "tree" ? t.dance : t.greet}</button>
           </div>
         )
       )}

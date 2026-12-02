@@ -6,13 +6,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
 import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
 
-export type MarketActivity = "ski" | "slide" | "dance" | "wheel";
-export type NearbyTarget = { kind: Exclude<MarketActivity, "dance"> | "npc" | "vendor" | "tree"; index?: number };
+export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
+export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree"; index?: number };
 export type WheelState = { status: WheelStatus; clockOffset: number };
 const SKI_DURATION = 7;
 
 export type AvatarId = "santa" | "elf" | "reindeer" | "snowman" | "gingerbread" | "visitor";
-export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; y?: number; z: number; facing: number };
+export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; y?: number; z: number; facing: number; pose?: string };
 
 const AVATARS: Record<AvatarId, { coat: number; trim: number; hat: number; skin: number }> = {
   santa: { coat: 0xb83237, trim: 0xf5e9d4, hat: 0xb83237, skin: 0xe8b994 },
@@ -74,6 +74,8 @@ function makeAvatar(avatar: AvatarId, name: string) {
     boot.position.set(side * 0.15, 0.11, 0.08);
     group.add(boot);
     walkParts.push(boot);
+    const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,4,8),mat(0x403b3c));thigh.rotation.x=Math.PI/2;thigh.position.set(side*.15,.12,.28);thigh.visible=false;group.add(thigh);
+    if(side<0)group.userData.seatedLegs=[];(group.userData.seatedLegs as THREE.Mesh[]).push(thigh);
     const ski = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.07,1.18),mat(side<0?0x315e72:0xb44843));
     ski.position.set(side*0.15,0.025,0.42); ski.visible=false; group.add(ski);
     if(side<0) group.userData.skiBoards=[];
@@ -443,11 +445,13 @@ export default function MarketScene({
     const stallSites: [number, number][] = [[-9,-10],[9,-10],[-11,7],[11,7],[-5,16],[5,17],[-5,23],[5,22],[-16,-3],[16,-3],[-5,-21],[5,-21]];
     for (let i = 0; i < 12; i++) {
       const [x,z] = stallSites[i];
-      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.atan2(-x, -z));
+      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.abs(x)<=6 ? (x<0 ? Math.PI/2 : -Math.PI/2) : Math.atan2(-x, -z));
     }
     // Curving sightlines and two destinations beyond the shopping lane.
-    for (const [x,z,a] of [[-15,19,.22],[15,20,-.34],[-12,29,.4],[13,30,-.18],[-24,-19,1.2]]) buildCabin(scene,x,z,a);
-    for (const [x,z] of [[-14,2],[-13,13],[11,8],[16,-20],[-25,6],[-8,-26]]) buildPine(scene,x,z,1.65);
+    const cabinSites:[number,number,number][]=[[-20,17,.22],[20,28,-.34],[-16,33,.4],[-24,-19,1.2]];
+    cabinSites.forEach(([x,z,a])=>buildCabin(scene,x,z,a));
+    const treeSites:[number,number][]=[[-18,9],[-21,27],[16,-20],[-25,6],[-10,-26],[12,29],[-16,-12],[18,17],[-20,-7],[18,-13]];
+    treeSites.forEach(([x,z])=>buildPine(scene,x,z,1.4));
     buildSkiHill(scene);
 
     // The snowman's local +Z points toward the Christmas tree.
@@ -531,10 +535,11 @@ export default function MarketScene({
       const angle = i / 48 * Math.PI * 2;
       const radius = 29 + (i % 5) * 2.1;
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+      if (Math.hypot(x,z)<16 || Math.abs(x)<4.7 || Math.abs(z)<4.7 || cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<6)) continue;
       if ((x > 18 && Math.abs(z) < 24) || (x < -24 && Math.abs(z) < 5) || (z < -24 && Math.abs(x) < 7)) continue;
       buildPine(scene, x, z, 1.3 + i % 4 * 0.23);
     }
-    [[-31,-20,0.5],[31,-19,-0.5],[-29,22,1]].forEach(([x,z,a]) => buildCabin(scene,x,z,a));
+    [[-36,-22,0.5],[41,-25,-0.5],[-37,28,1]].forEach(([x,z,a]) => buildCabin(scene,x,z,a));
     for (let i = 0; i < 16; i++) {
       const angle = i / 16 * Math.PI * 2;
       buildStreetLamp(scene, Math.cos(angle) * 12.3, Math.sin(angle) * 12.3);
@@ -543,6 +548,14 @@ export default function MarketScene({
       buildStreetLamp(scene, i * 4.2, 26);
     }
 
+    const benchSites = [[-7,4],[7,-4]];
+    benchSites.forEach(([x,z])=>{
+      const bench=new THREE.Group();bench.position.set(x,0,z);
+      const wood=mat(0x845739),iron=mat(0x343d3d);
+      for(let i=0;i<4;i++){const slat=new THREE.Mesh(new THREE.BoxGeometry(2.6,.12,.15),wood);slat.position.set(0,.65,-.25+i*.18);bench.add(slat);const back=new THREE.Mesh(new THREE.BoxGeometry(2.6,.15,.12),wood);back.position.set(0,.9+i*.15,-.4);bench.add(back);}
+      for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.15,.65,.65),iron);leg.position.set(side*1.05,.32,0);bench.add(leg);}
+      scene.add(bench);
+    });
     const fountain = new THREE.Group();
     fountain.position.set(0, 0, 27);
     scene.add(fountain);
@@ -730,6 +743,9 @@ export default function MarketScene({
           onWheelFinish();
         }
         actionStart = 0;
+      } else if(activityRef.current === "rest") {
+        const seat=benchSites.reduce((a,b)=>Math.hypot(local.position.x-b[0],local.position.z-b[1])<Math.hypot(local.position.x-a[0],local.position.z-a[1])?b:a);
+        local.position.set(seat[0],.56,seat[1]);local.rotation.set(0,0,0);destination.copy(local.position);
       } else if (activityRef.current) {
         if (!actionStart) {
           actionStart = now;
@@ -793,13 +809,17 @@ export default function MarketScene({
         local.position.z = THREE.MathUtils.clamp(local.position.z, -29, 31);
         local.position.y = skiTerrainHeight(local.position.x, local.position.z);
       }
+      const seated=activityRef.current==="rest";
+      (local.userData.seatedLegs as THREE.Mesh[]).forEach(leg=>leg.visible=seated);
+      (local.userData.walkParts as THREE.Object3D[]).forEach((part,index)=>{if(index%2){part.position.z=seated?.48:.08;part.position.y=seated?.14:.11;part.rotation.x=0;}else{part.rotation.x=seated?-.8:0;}});
       onPosition(local.position.x, local.position.y, local.position.z, local.rotation.y);
       if (now-lastZoneCheck>250) {
         lastZoneCheck=now;
         let zone: NearbyTarget | null = null;
         if (Math.hypot(local.position.x, local.position.z - WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
-        else if (local.position.x > 21 && local.position.z > -4 && local.position.z < 23) zone = { kind: "ski" };
-        else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 4.2) zone={kind:"slide"};
+        else if (local.position.x > 17 && local.position.z > -9 && local.position.z < 28) zone = { kind: "ski" };
+        else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 9) zone={kind:"slide"};
+        else if(benchSites.some(([x,z])=>Math.hypot(local.position.x-x,local.position.z-z)<3)) zone={kind:"bench"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
         else for(let i=0;i<npcPositions.length;i++) if(Math.hypot(local.position.x-npcPositions[i][0],local.position.z-npcPositions[i][1])<2.5){zone={kind:"npc",index:i};break;}
         if(!zone) for(let i=0;i<stallSites.length;i++) if(Math.hypot(local.position.x-stallSites[i][0],local.position.z-stallSites[i][1])<4.2){zone={kind:"vendor",index:i};break;}
@@ -830,6 +850,9 @@ export default function MarketScene({
         group.position.y = THREE.MathUtils.damp(group.position.y, peer.y ?? 0, 8, dt);
         group.position.z = THREE.MathUtils.damp(group.position.z, peer.z, 8, dt);
         group.rotation.y = peer.facing;
+        const seated=peer.pose==="rest";
+        (group.userData.seatedLegs as THREE.Mesh[]).forEach(leg=>leg.visible=seated);
+        (group.userData.walkParts as THREE.Object3D[]).forEach((part,index)=>{if(index%2){part.position.z=seated?.48:.08;part.position.y=seated?.14:.11;}else part.rotation.x=seated?-.8:0;});
       });
 
       actors.forEach((actor, id) => {
@@ -872,8 +895,8 @@ export default function MarketScene({
       sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
 
       if (riding) {
-        cameraTarget.set(0, 10, -8);
-        target.set(0, 8, -35);
+        cameraTarget.set(local.position.x*.3+3, Math.max(12,local.position.y+3), -29);
+        target.set(0, 20, -59);
       } else if (activityRef.current === "ski") {
         cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
         target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
