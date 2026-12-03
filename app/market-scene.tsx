@@ -442,16 +442,21 @@ export default function MarketScene({
     const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts"];
     const vendorColors = [0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a, 0xb64240, 0x47705a];
     const hitTargets: THREE.Object3D[] = [];
-    const stallSites: [number, number][] = [[-9,-10],[9,-10],[-11,7],[11,7],[-5,16],[5,17],[-5,23],[5,22],[-16,-3],[16,-3],[-5,-21],[5,-21]];
+    // Marked stall pairs sit along the straight paths, with clear pedestrian space.
+    const stallSites: [number, number][] = [[-5.2,18],[5.2,18],[-11,7],[11,7],[-5.2,25],[5.2,25],[-5.2,-19],[5.2,-19],[-19,5.1],[19,-5.1],[-19,-5.1],[19,5.1]];
     for (let i = 0; i < 12; i++) {
       const [x,z] = stallSites[i];
-      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, Math.abs(x)<=6 ? (x<0 ? Math.PI/2 : -Math.PI/2) : Math.atan2(-x, -z));
+      const facing = Math.abs(x)<=6 ? (x<0 ? Math.PI/2 : -Math.PI/2)
+        : Math.abs(z)<=6 ? (z<0 ? 0 : Math.PI) : Math.atan2(-x,-z);
+      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, facing);
     }
     // Curving sightlines and two destinations beyond the shopping lane.
-    const cabinSites:[number,number,number][]=[[-20,17,.22],[20,28,-.34],[-16,33,.4],[-24,-19,1.2]];
+    // Yellow-marked cabins turn their doors toward the cross street, with slight variation.
+    const cabinSites:[number,number,number][]=[[-19,18,Math.PI+.14],[17,19,Math.PI-.18],[-16,33,.4],[-24,-19,1.2]];
     cabinSites.forEach(([x,z,a])=>buildCabin(scene,x,z,a));
-    const treeSites:[number,number][]=[[-18,9],[-21,27],[16,-20],[-25,6],[-10,-26],[12,29],[-16,-12],[18,17],[-20,-7],[18,-13]];
-    treeSites.forEach(([x,z])=>buildPine(scene,x,z,1.4));
+    const treeSites:[number,number][]=[[-18,9],[-24,27],[16,-20],[-28,8],[-10,-26],[12,29],[-16,-12],[24,17],[-26,-8],[18,-13]];
+    treeSites.filter(([x,z])=>!cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<6)
+      && !stallSites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<3.5)).forEach(([x,z])=>buildPine(scene,x,z,1.4));
     buildSkiHill(scene);
 
     // The snowman's local +Z points toward the Christmas tree.
@@ -548,9 +553,10 @@ export default function MarketScene({
       buildStreetLamp(scene, i * 4.2, 26);
     }
 
-    const benchSites = [[-7,4],[7,-4]];
+    const benchSites = [[-7,-6],[7,6]];
     benchSites.forEach(([x,z])=>{
       const bench=new THREE.Group();bench.position.set(x,0,z);
+      bench.rotation.y=Math.atan2(-x,-z);
       const wood=mat(0x845739),iron=mat(0x343d3d);
       for(let i=0;i<4;i++){const slat=new THREE.Mesh(new THREE.BoxGeometry(2.6,.12,.15),wood);slat.position.set(0,.65,-.25+i*.18);bench.add(slat);const back=new THREE.Mesh(new THREE.BoxGeometry(2.6,.15,.12),wood);back.position.set(0,.9+i*.15,-.4);bench.add(back);}
       for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.15,.65,.65),iron);leg.position.set(side*1.05,.32,0);bench.add(leg);}
@@ -745,7 +751,7 @@ export default function MarketScene({
         actionStart = 0;
       } else if(activityRef.current === "rest") {
         const seat=benchSites.reduce((a,b)=>Math.hypot(local.position.x-b[0],local.position.z-b[1])<Math.hypot(local.position.x-a[0],local.position.z-a[1])?b:a);
-        local.position.set(seat[0],.56,seat[1]);local.rotation.set(0,0,0);destination.copy(local.position);
+        local.position.set(seat[0],.56,seat[1]);local.rotation.set(0,Math.atan2(-seat[0],-seat[1]),0);destination.copy(local.position);
       } else if (activityRef.current) {
         if (!actionStart) {
           actionStart = now;
