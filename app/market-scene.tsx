@@ -9,6 +9,7 @@ import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, ski
 
 export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
 export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree"; index?: number };
+export type GiftMotion = { id: string; peer: string; direction: "send" | "receive" };
 export type WheelState = { status: WheelStatus; clockOffset: number };
 const SKI_DURATION = 7;
 
@@ -174,6 +175,7 @@ export default function MarketScene({
   onWheelFinish,
   onActivityFinish,
   onPosition,
+  giftMotion,
 }: {
   avatar: AvatarId;
   name: string;
@@ -185,6 +187,7 @@ export default function MarketScene({
   wheelState: React.MutableRefObject<WheelState | null>;
   onWheelFinish: () => void;
   onActivityFinish: () => void;
+  giftMotion: React.MutableRefObject<GiftMotion | null>;
   onPosition: (x: number, y: number, z: number, facing: number) => void;
 }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -470,6 +473,34 @@ export default function MarketScene({
     scene.add(local);
     const actors = new Map<string, THREE.Group>();
     actors.set("self", local);
+    const present = new THREE.Group();
+    const giftPart = (w:number,h:number,d:number,color:number,y=0)=>{
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color,.49));
+      mesh.position.y=y;
+      present.add(mesh);
+    };
+    giftPart(.34,.31,.34,0xc92e53);
+    giftPart(.365,.075,.365,0xd74961,.148);
+    giftPart(.074,.33,.35,0xffcd69);
+    giftPart(.35,.33,.074,0xffcd69);
+    const ribbon = new THREE.TorusGeometry(.093,.021,7,18);
+    for(const side of [-1,1]){
+      const loop=new THREE.Mesh(ribbon,mat(0xffcd69,.44));
+      loop.position.set(side*.073,.238,0);
+      loop.rotation.z=side*.44;
+      loop.scale.y=.54;
+      present.add(loop);
+    }
+    present.visible=false;
+    scene.add(present);
+    const giftStart = new THREE.Vector3();
+    const giftEnd = new THREE.Vector3();
+    let giftId="", giftAt=0;
+    let restSeat: {x:number;y:number;z:number;yaw:number} | null=null;
+    const turnTowards=(actor:THREE.Group,yaw:number,dt:number)=>{
+      const angle=yaw-actor.rotation.y;
+      actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-14*dt));
+    };
     const remotePool: AvatarId[] = ["santa", "elf", "reindeer", "visitor", "gingerbread", "snowman"];
     const npcPositions: [number, number][] = [[-5,-5],[4,4],[-8,7],[9,6],[-12,0],[11,-3],[-4,13],[4,13],[-7,-12],[7,-12],[-2,-8],[3,-9]];
     npcPositions.forEach(([x, z], i) => {
@@ -559,6 +590,20 @@ export default function MarketScene({
       const wheelElapsed = wheel ? Math.max(0, Math.min(serverNow, wheel.status.movingUntil) - wheel.status.epoch) : 0;
       ferrisWheel.update((wheelElapsed % RIDE_DURATION) / RIDE_DURATION * Math.PI * 2, wheel?.status.occupied ?? emptySeats);
       const riding = activityRef.current === "wheel";
+      const resting=activityRef.current==="rest";
+      const leavingSeat=!resting&&restSeat!==null;
+      const motion=giftMotion.current;
+      if(motion&&motion.id!==giftId){giftId=motion.id;giftAt=now;}
+      const giftProgress=motion?(now-giftAt)/1750:2;
+      const giftOther=motion?actors.get(motion.peer):undefined;
+      const receiver=motion?.direction==="send"?giftOther:local;
+      const sender=motion?.direction==="send"?local:giftOther;
+      const reach=(actor:THREE.Group)=>{
+        if(giftProgress>=1||!motion)return 0;
+        const timing=actor===sender?Math.min(1,giftProgress*7,(.78-giftProgress)*5)
+          :actor===receiver?Math.min(1,(giftProgress-.23)*5,(1-giftProgress)*7):0;
+        return Math.max(0,timing);
+      };
       local.scale.setScalar(riding ? .51 : 1);
       if (riding) {
         const ride = wheel?.status.ride;
@@ -573,9 +618,26 @@ export default function MarketScene({
           onWheelFinish();
         }
         actionStart = 0;
-      } else if(activityRef.current === "rest") {
-        const seat=benchSites.reduce((a,b)=>Math.hypot(local.position.x-b[0],local.position.z-b[1])<Math.hypot(local.position.x-a[0],local.position.z-a[1])?b:a);
-        local.position.set(seat[0],.56,seat[1]);local.rotation.set(0,Math.atan2(-seat[0],-seat[1]),0);destination.copy(local.position);
+      } else if(resting) {
+        if(!restSeat){
+          const [x,z]=benchSites.reduce((a,b)=>Math.hypot(local.position.x-b[0],local.position.z-b[1])<Math.hypot(local.position.x-a[0],local.position.z-a[1])?b:a);
+          const yaw=Math.atan2(-x,-z);
+          const slots=[-.62,.62].map(offset=>({x:x+Math.cos(yaw)*offset,z:z-Math.sin(yaw)*offset}));
+          const seat=slots.find(slot=>![...players.current.values()].some(peer=>peer.pose==="rest"&&Math.hypot(peer.x-slot.x,peer.z-slot.z)<.77))??slots[1];
+          restSeat={...seat,y:avatar==="snowman"?.72:.56,yaw};
+        }
+        local.position.x=THREE.MathUtils.damp(local.position.x,restSeat.x,12,dt);
+        local.position.z=THREE.MathUtils.damp(local.position.z,restSeat.z,12,dt);
+        local.position.y=THREE.MathUtils.damp(local.position.y,restSeat.y,12,dt);
+        turnTowards(local,restSeat.yaw,dt);
+        destination.copy(local.position);
+      } else if(leavingSeat && !activityRef.current && restSeat){
+        const dz=Math.cos(restSeat.yaw), dx=Math.sin(restSeat.yaw);
+        local.position.x=THREE.MathUtils.damp(local.position.x,restSeat.x+dx*.72,13,dt);
+        local.position.z=THREE.MathUtils.damp(local.position.z,restSeat.z+dz*.72,13,dt);
+        local.position.y=THREE.MathUtils.damp(local.position.y,0,14,dt);
+        destination.copy(local.position);
+        if(local.position.y<.035)restSeat=null;
       } else if (activityRef.current) {
         if (!actionStart) {
           actionStart = now;
@@ -619,12 +681,12 @@ export default function MarketScene({
       }
       const beforeX=local.position.x, beforeZ=local.position.z;
       const length = Math.hypot(input.x, input.z);
-      if (!activityRef.current && length > 0.05) {
+      if (!leavingSeat && !activityRef.current && length > 0.05) {
         local.position.x += (input.x / Math.max(1, length)) * 4 * dt;
         local.position.z += (input.z / Math.max(1, length)) * 4 * dt;
         destination.copy(local.position);
         local.rotation.y = Math.atan2(input.x, input.z);
-      } else if (!activityRef.current) {
+      } else if (!leavingSeat && !activityRef.current) {
         const dx = destination.x - local.position.x;
         const dz = destination.z - local.position.z;
         if (Math.hypot(dx, dz) > 0.08) {
@@ -635,12 +697,15 @@ export default function MarketScene({
           local.rotation.y = Math.atan2(dx, dz);
         }
       }
-      if (!activityRef.current) {
+      if (!leavingSeat && !activityRef.current) {
         local.position.x = THREE.MathUtils.clamp(local.position.x, -29, 32);
         local.position.z = THREE.MathUtils.clamp(local.position.z, -29, 31);
         local.position.y = skiTerrainHeight(local.position.x, local.position.z);
       }
-      poseAvatar(local,Math.hypot(local.position.x-beforeX,local.position.z-beforeZ),dt,activityRef.current);
+      if(giftOther&&giftProgress<1&&!activityRef.current&&length<.05){
+        turnTowards(local,Math.atan2(giftOther.position.x-local.position.x,giftOther.position.z-local.position.z),dt);
+      }
+      poseAvatar(local,Math.hypot(local.position.x-beforeX,local.position.z-beforeZ),dt,activityRef.current,reach(local));
       onPosition(local.position.x, local.position.y, local.position.z, local.rotation.y);
       if (now-lastZoneCheck>250) {
         lastZoneCheck=now;
@@ -683,8 +748,32 @@ export default function MarketScene({
         group.rotation.y = peer.facing;
         group.scale.setScalar(peer.pose==="wheel"?.51:1);
         (group.userData.skiBoards as THREE.Mesh[]).forEach(board=>board.visible=peer.pose==="ski");
-        poseAvatar(group,Math.hypot(group.position.x-beforeX,group.position.z-beforeZ),dt,peer.pose);
+        if(group===giftOther&&giftProgress<1&&!peer.pose?.match(/^(rest|wheel|slide|ski)$/)){
+          turnTowards(group,Math.atan2(local.position.x-group.position.x,local.position.z-group.position.z),dt);
+        }
+        poseAvatar(group,Math.hypot(group.position.x-beforeX,group.position.z-beforeZ),dt,peer.pose,reach(group));
       });
+
+      present.visible=giftProgress<1&&Boolean(sender||receiver);
+      if(present.visible){
+        const first=sender??local;
+        const last=receiver??local;
+        giftStart.copy(first.position);
+        giftEnd.copy(last.position);
+        for(const [point,actor] of [[giftStart,first],[giftEnd,last]] as const){
+          point.y+=.94*actor.scale.y;
+          point.x+=Math.sin(actor.rotation.y)*.45;
+          point.z+=Math.cos(actor.rotation.y)*.45;
+        }
+        if(!sender)giftStart.y+=1.45;
+        if(!receiver)giftEnd.y+=1.45;
+        const travel=THREE.MathUtils.smoothstep(giftProgress,.18,.78);
+        present.position.copy(giftStart).lerp(giftEnd,travel);
+        const span=Math.hypot(giftEnd.x-giftStart.x,giftEnd.z-giftStart.z);
+        present.position.y+=Math.sin(Math.PI*travel)*THREE.MathUtils.clamp(span*.25,.45,2.2);
+        present.rotation.y=travel*2.5;
+        present.scale.setScalar(Math.max(.01,Math.min(1,giftProgress*9,(1-giftProgress)*8)));
+      }
 
       actors.forEach((actor, id) => {
         if (id.startsWith("npc-")) {
@@ -775,7 +864,7 @@ export default function MarketScene({
         }
       });
     };
-  }, [avatar, name, controls, players, onVendor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition]);
+  }, [avatar, name, controls, players, onVendor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion]);
 
   return <div ref={mountRef} className="market-canvas" aria-label="A snowy Christmas market you can explore" />;
 }

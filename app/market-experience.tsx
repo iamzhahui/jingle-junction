@@ -2,7 +2,7 @@
 
 import { Realtime } from "ably";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import type { AvatarId, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
+import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
 const MarketScene = lazy(()=>import("./market-scene"));
 import { CABIN_COUNT, type WheelStatus } from "../lib/ferris-wheel";
 
@@ -110,7 +110,7 @@ export default function MarketExperience() {
   const [dialogue, setDialogue] = useState<string|null>(null);
   const [dialogueStep, setDialogueStep] = useState(0);
   const [drink, setDrink] = useState(false);
-  const [giftFlight, setGiftFlight] = useState("");
+  const giftMotion=useRef<GiftMotion|null>(null);
   const activityRef = useRef<MarketActivity | null>(null);
   const [activity, setActivity] = useState<MarketActivity | null>(null);
   const [wheelOccupancy, setWheelOccupancy] = useState<number | null>(null);
@@ -361,6 +361,7 @@ export default function MarketExperience() {
     wheelRider.current = makeGuestId();
     wheelState.current = null;
     setWheelOccupancy(null);
+    giftMotion.current=null;
     setJoined(true);
   };
   const earn = (key:string, amount:number) => {
@@ -420,7 +421,7 @@ export default function MarketExperience() {
   socialReceive.current=(events)=>{for(const event of events){
     if(seenEvents.current.has(event.id))continue;seenEvents.current.add(event.id);ackEvents.current.push(event.id);
     if(event.kind==="chat")setMessages(items=>[...items,{id:event.id,name:event.name,text:event.text??""}].slice(-50));
-    if(event.kind==="gift"&&event.item){const item=event.item;setGifts(items=>items.some(g=>g.id===item.id)?items:[...items,item]);setGiftFlight(event.name);setTimeout(()=>setGiftFlight(""),1800);showToast(`${event.name} 🎁 ${item.title}`);}
+    if(event.kind==="gift"&&event.item){const item=event.item;setGifts(items=>items.some(g=>g.id===item.id)?items:[...items,item]);giftMotion.current={id:event.id,peer:event.from,direction:"receive"};showToast(`${event.name} 🎁 ${item.title}`);}
     if(event.kind==="invite")setInvitations(items=>[...items,event].slice(-5));
   }};
   const beginPlay=(kind:"ski"|"slide"|"dance")=>{
@@ -435,7 +436,7 @@ export default function MarketExperience() {
   const sendGift=async(gift:Gift,to:string)=>{
     if(socialBusy)return;setSocialBusy(true);
     const transfer=giftTransfers.current.get(gift.id)??makeGuestId();giftTransfers.current.set(gift.id,transfer);
-    try{await socialRequest({id:transfer,kind:"gift",to,item:gift});giftTransfers.current.delete(gift.id);setGifts(items=>items.filter(g=>g.id!==gift.id));setGiftFlight(peers.find(p=>p.id===to)?.name??"🎁");setTimeout(()=>setGiftFlight(""),1800);}catch{showToast(language==="zh"?"赠送未成功，对方可能已离线":"Gift failed. Your friend may be offline.");}finally{setSocialBusy(false);}
+    try{await socialRequest({id:transfer,kind:"gift",to,item:gift});giftTransfers.current.delete(gift.id);setGifts(items=>items.filter(g=>g.id!==gift.id));giftMotion.current={id:transfer,peer:to,direction:"send"};setBagOpen(false);setChatOpen(false);showToast(language==="zh"?"礼物送到了！":"Gift delivered!");}catch{showToast(language==="zh"?"赠送未成功，对方可能已离线":"Gift failed. Your friend may be offline.");}finally{setSocialBusy(false);}
   };
   const sendChat=async()=>{
     const text=chatText.trim();if(!text||socialBusy)return;setSocialBusy(true);const id=makeGuestId();
@@ -478,7 +479,7 @@ export default function MarketExperience() {
     <main className={`market-shell ${hudVisible ? "" : "hud-hidden"}`}>
       {joined && <button className="hud-toggle" onClick={() => setHudVisible(!hudVisible)}>{hudVisible ? "−" : "+"}</button>}
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} /></Suspense>}
+      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 
@@ -558,7 +559,6 @@ export default function MarketExperience() {
         <button className="vendor-action" onClick={()=>{if(dialogueStep===0){setDialogueStep(1);}else if(dialogueStep===1){setDialogueStep(2);setDialogue(language==="zh"?"沿着灯串往前走，雪坡、热苹果酒和礼物小屋都值得慢慢逛。":"Follow the lights for the ski hill, warm cider, and little gift cabins.");}else{setDialogue(null);earn("talk",2);}}}>{dialogueStep<2?t.next:(language==="zh"?"收下祝福 · 赚 $2":"Take the cheer · earn $2")}</button>
       </section>}
       {drink && <div className="drink-action"><span>🍷 {language==="zh"?"热红酒在手":"Mulled wine in hand"}</span><button onClick={()=>{setDrink(false);showToast(language==="zh"?"举杯、轻轻抿一口，肉桂香暖到了心里。":"You raise your cup and savor the cinnamon warmth.");}}>{language==="zh"?"举杯喝一口":"Take a sip"}</button></div>}
-      {giftFlight && <div className="gift-flight" role="status">🎁 → {giftFlight}</div>}
       {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{peers.length>0?<select disabled={socialBusy} defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{peers.map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
       {!joined && (
