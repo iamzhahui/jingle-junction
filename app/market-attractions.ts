@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CABIN_COUNT } from "../lib/ferris-wheel";
 
 const TAU = Math.PI * 2;
@@ -223,6 +224,8 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   rotor.position.y = WHEEL_HUB;
   wheel.add(rotor);
   const rimGlows: THREE.Vector3[] = [];
+  const spokes: THREE.BufferGeometry[] = [];
+  const spoke=new THREE.Object3D();
   for (const depth of [-.46, .46]) {
     placed(rotor, new THREE.TorusGeometry(WHEEL_RADIUS, .098, 10, 120), steel, 0, 0, depth);
     placed(rotor, new THREE.TorusGeometry(WHEEL_RADIUS, .027, 7, 120), warmLight, 0, 0, depth + .095);
@@ -231,47 +234,76 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
       rimGlows.push(new THREE.Vector3(Math.sin(a) * WHEEL_RADIUS, -Math.cos(a) * WHEEL_RADIUS, depth + .105));
     }
     for (let i = 0; i < 15; i++) {
-      const a = TAU * i / 15;
-      beam(rotor, new THREE.Vector3(0, 0, depth), new THREE.Vector3(Math.sin(a) * WHEEL_RADIUS, -Math.cos(a) * WHEEL_RADIUS, depth), .048, steel);
+      const angle = TAU * i / 15;
+      spoke.position.set(Math.sin(angle)*WHEEL_RADIUS/2,-Math.cos(angle)*WHEEL_RADIUS/2,depth);
+      spoke.rotation.z=angle+Math.PI;
+      spoke.updateMatrix();
+      spokes.push(new THREE.CylinderGeometry(.048,.048,WHEEL_RADIUS,8).applyMatrix4(spoke.matrix));
     }
   }
+  const spokeGeometry=mergeGeometries(spokes);
+  if(spokeGeometry)placed(rotor,spokeGeometry,steel,0,0,0);
+  spokes.forEach(geometry=>geometry.dispose());
   drawGlows(rotor, rimGlows, 240, pixelRatio);
   placed(rotor, new THREE.TorusGeometry(.58, .044, 8, 32), warmLight, 0, 0, 1.38);
   const cabinWidth = 1.04;
-  const cabinFloor = new THREE.BoxGeometry(cabinWidth, .16, .84);
-  const cabinRoof = new THREE.CylinderGeometry(.49, .66, .26, 8);
-  const bar = new THREE.BoxGeometry(.056, .81, .056);
+  const structureParts=[
+    new THREE.BoxGeometry(cabinWidth,.16,.84).translate(0,-1,0),
+    new THREE.BoxGeometry(.89,.08,.06).translate(0,-.75,.37),
+  ];
+  const columnParts=[-.44,.44].flatMap(x=>[-.35,.35].map(z=>new THREE.BoxGeometry(.056,.81,.056).translate(x,-.54,z)));
+  const structure=mergeGeometries(structureParts)!;
+  const columns=mergeGeometries(columnParts)!;
+  [...structureParts,...columnParts].forEach(geometry=>geometry.dispose());
   const glass = new THREE.MeshStandardMaterial({ color: 0x9dd6ec, transparent: true, opacity: .28, depthWrite: false });
-  const window = new THREE.BoxGeometry(cabinWidth - .09, .57, .025);
-  const indicator = [warmLight, new THREE.MeshBasicMaterial({ color: 0xff603a, toneMapped: false })];
-  const cabins = Array.from({ length: CABIN_COUNT }, () => {
-    const cabin = new THREE.Group();
-    wheel.add(cabin);
-    placed(cabin, cabinFloor, steel, 0, -1, 0);
-    placed(cabin, cabinRoof, roof, 0, -.08, 0).scale.z = .77;
-    for (const x of [-.44, .44]) {
-      for (const z of [-.35, .35]) placed(cabin, bar, brass, x, -.54, z);
-    }
-    placed(cabin, window, glass, 0, -.55, -.36);
-    placed(cabin, new THREE.BoxGeometry(.89, .08, .06), steel, 0, -.75, .37);
-    const lamp = placed(cabin, new THREE.SphereGeometry(.083, 10, 8), indicator[0], 0, -.14, .43);
-    return { group: cabin, lamp };
+  const lampColors=[new THREE.Color(0xffe0a0),new THREE.Color(0xff603a)];
+  const parts: [THREE.BufferGeometry,THREE.Material][] = [
+    [structure,steel],
+    [columns,brass],
+    [new THREE.CylinderGeometry(.49,.66,.26,8).scale(1,1,.77).translate(0,-.08,0),roof],
+    [new THREE.BoxGeometry(cabinWidth-.09,.57,.025).translate(0,-.55,-.36),glass],
+    [new THREE.SphereGeometry(.083,10,8).translate(0,-.14,.43),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false})],
+  ];
+  const cabinMeshes=parts.map(([geometry,material])=>{
+    const mesh=new THREE.InstancedMesh(geometry,material,CABIN_COUNT);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,WHEEL_HUB,0),WHEEL_RADIUS+1.3);
+    wheel.add(mesh);
+    return mesh;
   });
+  const lamps=cabinMeshes[cabinMeshes.length-1];
+  for(let i=0;i<CABIN_COUNT;i++)lamps.setColorAt(i,lampColors[0]);
+  const cabins=Array.from({length:CABIN_COUNT},()=>new THREE.Vector3());
+  const pose=new THREE.Matrix4();
+  let priorAngle=NaN;
+  let priorOccupied=-1;
   const light = new THREE.PointLight(0xfda553, 27, 12, 2);
   light.position.set(0, 3, 1.6);
   wheel.add(light);
 
   return {
+    object:wheel,
     update(angle: number, occupied: number[]) {
-      rotor.rotation.z = angle;
-      cabins.forEach(({ group, lamp }, i) => {
-        const phase = angle + i * TAU / CABIN_COUNT;
-        group.position.set(Math.sin(phase) * WHEEL_RADIUS, WHEEL_HUB - Math.cos(phase) * WHEEL_RADIUS, 0);
-        lamp.material = indicator[Number(occupied.includes(i))];
-      });
+      if(angle!==priorAngle){
+        priorAngle=angle;
+        rotor.rotation.z=angle;
+        cabins.forEach((cabin,i)=>{
+          const phase=angle+i*TAU/CABIN_COUNT;
+          cabin.set(Math.sin(phase)*WHEEL_RADIUS,WHEEL_HUB-Math.cos(phase)*WHEEL_RADIUS,0);
+          pose.makeTranslation(cabin.x,cabin.y,cabin.z);
+          cabinMeshes.forEach(mesh=>mesh.setMatrixAt(i,pose));
+        });
+        cabinMeshes.forEach(mesh=>{mesh.instanceMatrix.needsUpdate=true;});
+      }
+      const mask=occupied.reduce((flags,i)=>flags|1<<i,0);
+      if(priorOccupied!==mask){
+        priorOccupied=mask;
+        for(let i=0;i<CABIN_COUNT;i++)lamps.setColorAt(i,lampColors[Number(Boolean(mask&(1<<i)))]);
+        lamps.instanceColor!.needsUpdate=true;
+      }
     },
     passenger(seat: number, target: THREE.Vector3) {
-      target.copy(cabins[seat].group.position).add(wheel.position);
+      target.copy(cabins[seat]).add(wheel.position);
       target.y -= .89;
     },
   };

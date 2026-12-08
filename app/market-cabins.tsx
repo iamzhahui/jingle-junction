@@ -11,15 +11,15 @@ type CabinProps = {
   wallet: number; onClose: () => void; checkout: Checkout;
 };
 const pictures = {vintage:"vintage",workshop:"postcards",reading:"library"} as const;
-const tables = [{x:23,y:82,sitX:34,sitY:72},{x:64,y:61,sitX:66,sitY:53},{x:87,y:75,sitX:89,sitY:66}];
+const tables = [{x:20,y:72},{x:57,y:46},{x:88,y:59}];
 const meals = {
   chinese: [
-    { zh:"葱油鸡饭", en:"Scallion chicken rice", price:9, icon:"🍚" },
-    { zh:"香菇青菜饺", en:"Mushroom and greens dumplings", price:7, icon:"🥟" },
+    { id:"scallion-chicken", zh:"葱油鸡饭", en:"Scallion chicken rice", price:9, icon:"🍚" },
+    { id:"dumplings", zh:"香菇青菜饺", en:"Mushroom and greens dumplings", price:7, icon:"🥟" },
   ],
   western: [
-    { zh:"圣诞烤鸡", en:"Christmas roast chicken", price:11, icon:"🍗" },
-    { zh:"奶油蘑菇浓汤", en:"Cream of mushroom soup", price:6, icon:"🥣" },
+    { id:"roast-chicken", zh:"圣诞烤鸡", en:"Christmas roast chicken", price:11, icon:"🍗" },
+    { id:"mushroom-soup", zh:"奶油蘑菇浓汤", en:"Cream of mushroom soup", price:6, icon:"🥣" },
   ],
 };
 const keepsakes = [
@@ -37,26 +37,34 @@ const stories = [
   { zh:"松树下的纸星", en:"The Paper Star", zhText:"小鹿捡到一颗被雪打湿的纸星。它把纸星晾在炉边，又用红线将它挂回松树。第二天，大家给最矮的那根树枝也挂了灯。小鹿终于看清，原来纸星上画的是自己。", enText:"A reindeer found a paper star soaked with snow. He dried it by the stove and tied it back onto a pine with red thread. The next day the neighbors lit the lowest branch as well. At last he could see that the star had a drawing of him on it." },
 ];
 
+type Meal = (typeof meals)[keyof typeof meals][number];
+const diningImage = (table:number,avatar:AvatarId,dish="empty")=>
+  `/cabins/dining/table-${table}-${avatar}-${dish}.webp`;
+
 function Restaurant({ zh, avatar, buy }: { zh:boolean; avatar:AvatarId; buy:Checkout }) {
   const [table,setTable]=useState<number | null>(null);
   const [menu,setMenu]=useState<keyof typeof meals | null>(null);
-  const [dish,setDish]=useState<(typeof meals.chinese)[number] | null>(null);
+  const [dish,setDish]=useState<Meal | null>(null);
   const [step,setStep]=useState<"seated"|"cooking"|"served"|"eating"|"finished">("seated");
   useEffect(()=>{
-    if(step!=="cooking") return;
+    if(step!=="cooking" || !table || !dish) return;
+    const next=new Image();
+    next.src=diningImage(table,avatar,dish.id);
     const timer=window.setTimeout(()=>setStep("served"),1700);
     return ()=>window.clearTimeout(timer);
-  },[step]);
+  },[avatar,dish,step,table]);
 
-  const occupied = table===null ? undefined : tables[table-1];
+  const served = step==="served" || step==="eating" ? dish : null;
+  const picture = table===null ? "/cabins/restaurant.webp" : diningImage(table,avatar,served?.id);
+  const pictureDescription = table===null ? "" : zh
+    ? `角色坐在餐厅 ${table} 号桌${served?`，桌上摆着${served.zh}`:""}`
+    : `Your character at restaurant table ${table}${served?`, with ${served.en} on the table`:""}`;
   return <>
     <div className="cabin-interior restaurant-interior">
-      <img src="/cabins/restaurant.webp" alt="" />
+      <img src={picture} alt={pictureDescription} width={840} height={560} />
       {table===null && tables.map(({x,y},i)=><button key={i} className="table-pin" style={{left:`${x}%`,top:`${y}%`}}
         onClick={()=>setTable(i+1)} aria-label={zh?`在 ${i+1} 号桌坐下`:`Sit at table ${i+1}`}>{i+1}</button>)}
-      {occupied && <div className="table-guest" style={{left:`${occupied.sitX}%`,top:`${occupied.sitY}%`}}><MarketCabinAvatar avatar={avatar} seated /></div>}
-      {occupied && dish && (step==="served" || step==="eating") &&
-        <span className="table-dish" data-eating={step==="eating"} style={{left:`${occupied.x}%`,top:`${occupied.y}%`}} aria-hidden="true">{dish.icon}</span>}
+
     </div>
     <div className="cabin-controls"><div className="cabin-interaction">
     {table===null ? <>

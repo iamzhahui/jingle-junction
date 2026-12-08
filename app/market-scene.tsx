@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batchMarketScenery, makeMarketSnow } from "./market-rendering";
 import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
 import { CABINS, type CabinId } from "../lib/market-cabins";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
@@ -25,8 +25,8 @@ function buildStall(scene: THREE.Scene, x: number, z: number, title: string, col
   const stall = new THREE.Group();
   stall.position.set(x, 0, z);
   stall.rotation.y = facing;
-  const wood = mat(0x815b43);
-  const darkWood = mat(0x624532);
+  const wood = new THREE.MeshStandardMaterial({ color:0x956743, roughness:.87, emissive:0x7f441e, emissiveIntensity:.31 });
+  const darkWood = new THREE.MeshStandardMaterial({ color:0x6b4c35, roughness:.92, emissive:0x5a2c13, emissiveIntensity:.23 });
   const counter = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.05, 1.25), wood);
   counter.position.y = 0.65;
   counter.castShadow = true;
@@ -68,9 +68,6 @@ function buildStall(scene: THREE.Scene, x: number, z: number, title: string, col
   sign.position.set(0, 2.15, 0.42);
   sign.scale.set(1.6, 0.38, 1);
   stall.add(sign);
-  const lantern = new THREE.PointLight(0xffbc6b, 12, 4, 2);
-  lantern.position.set(0, 2.3, 0.7);
-  stall.add(lantern);
   const goods = new THREE.Group();
   goods.position.set(0, 1.22, 0.33);
   const palette = [0xb7433c, 0xe2b968, 0x3f795d, 0xefe1bf, 0x7e503b];
@@ -104,6 +101,7 @@ function buildStall(scene: THREE.Scene, x: number, z: number, title: string, col
 
   const hit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 2.0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
   hit.position.y = 1.55;
+  hit.visible = false;
   hit.userData.vendorIndex = index;
   stall.add(hit);
   hitTargets.push(hit);
@@ -134,9 +132,6 @@ function buildStreetLamp(scene: THREE.Scene, x: number, z: number) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffdfa7, emissive: 0xffc56c, emissiveIntensity: 2 }));
   lamp.position.set(x, 4.34, z);
   scene.add(lamp);
-  const light = new THREE.PointLight(0xffd18a, 12, 8, 2);
-  light.position.set(x, 4.2, z);
-  scene.add(light);
 }
 
 function addDoorSign(parent: THREE.Group, text: string, background: string, y: number, z: number, width: number) {
@@ -294,19 +289,22 @@ export default function MarketScene({
     const camera = new THREE.PerspectiveCamera(46, mount.clientWidth / mount.clientHeight, 0.1, 180);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     const mobile = window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,mobile?1:1.35));
+    const nativeRatio=Math.min(window.devicePixelRatio,mobile?1:1.25);
+    const minRatio=Math.min(nativeRatio,mobile?.72:.70);
+    let renderRatio=nativeRatio;
+    renderer.setPixelRatio(renderRatio);
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = !mobile;
     renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.needsUpdate=true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xb8d0e4, 0x4b413e, 1.55));
-    const moon = new THREE.DirectionalLight(0xb9d4ed, 2.2);
+    const moon = new THREE.DirectionalLight(0xc7d9e8, 2.25);
     moon.position.set(-8, 18, 12);
     moon.castShadow = true;
     moon.shadow.mapSize.set(1024, 1024);
@@ -474,7 +472,8 @@ export default function MarketScene({
     scene.add(fountain);
     const stone = mat(0xe8ddc4, .48);
     const water = new THREE.MeshStandardMaterial({color:0x57c9ce,metalness:.4,roughness:.16,emissive:0x146c89,emissiveIntensity:.7});
-    const jets: THREE.Mesh[] = [];
+    const jetRings: { mesh: THREE.InstancedMesh; radius: number; y: number }[] = [];
+    const jetTransform=new THREE.Object3D();
     for (const [radius,y] of [[3.8,.35],[2.05,1.7],[1.15,3.05]]) {
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(radius,radius*.86,.4,48),stone);
       bowl.position.y=y; fountain.add(bowl);
@@ -482,12 +481,11 @@ export default function MarketScene({
       rim.rotation.x=Math.PI/2;rim.position.y=y+.23;fountain.add(rim);
       const surface=new THREE.Mesh(new THREE.CircleGeometry(radius-.13,48),water);
       surface.rotation.x=-Math.PI/2;surface.position.y=y+.22;fountain.add(surface);
-      for(let i=0;i<24;i++){
-        const a=i*Math.PI/12;
-        const stream=new THREE.Mesh(new THREE.CylinderGeometry(.018,.028,y===.35?.8:1.15,5),water);
-        stream.position.set(Math.sin(a)*(radius-.12),y-.36,Math.cos(a)*(radius-.12));
-        fountain.add(stream);jets.push(stream);
-      }
+      const jets=new THREE.InstancedMesh(new THREE.CylinderGeometry(.018,.028,y===.35?.8:1.15,5),water,24);
+      jets.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      jets.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,y-.36,0),radius+1);
+      fountain.add(jets);
+      jetRings.push({mesh:jets,radius:radius-.12,y:y-.36});
     }
     const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.38,.65,3,20),stone);pedestal.position.y=1.5;fountain.add(pedestal);
     // Small winter flower beds sit outside the fountain's stone rim.
@@ -505,7 +503,8 @@ export default function MarketScene({
         scene.add(blossom);
       }
     }
-    const fountainLight=new THREE.PointLight(0x77e5ff,38,12,2);fountainLight.position.y=1;fountain.add(fountainLight);
+    const fountainLight=new THREE.PointLight(0x77e5ff,28,10,2);fountainLight.position.y=1;fountain.add(fountainLight);
+    batchMarketScenery(scene,[...scene.children],new Set(hitTargets),new Set([snow,ferrisWheel.object]));
     const animateFireworks = buildFireworks(scene, pixelRatio);
     const local = makeAvatar(avatar, name);
     const sleigh=new THREE.Group();
@@ -528,34 +527,8 @@ export default function MarketScene({
     sleigh.position.set(-30,17,-10);
     scene.add(sleigh);
 
-    const snowCount = mobile ? 240 : 500;
-    const snowPositions = new Float32Array(snowCount * 3);
-    for (let i = 0; i < snowCount; i++) {
-      snowPositions[i * 3] = (Math.random() - 0.5) * 80;
-      snowPositions[i * 3 + 1] = Math.random() * 12 + 1;
-      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 80;
-    }
-    const snowGeometry = new THREE.BufferGeometry();
-    snowGeometry.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
-    const snowflakes = new THREE.Points(snowGeometry, new THREE.PointsMaterial({ color: 0xf6f1e8, size: 0.09, transparent: true, opacity: 0.74, sizeAttenuation: true }));
-    scene.add(snowflakes);
-
-    // Batch static props by matching material and vertex layout. Preserve raycast targets.
-    scene.updateMatrixWorld(true);
-    const batches = new Map<string, {material:THREE.Material; geometries:THREE.BufferGeometry[]; meshes:THREE.Mesh[]}>();
-    
-    scene.traverse((object)=>{
-      if(!(object instanceof THREE.Mesh) || Array.isArray(object.material) || hitTargets.includes(object) || object===snow || object.parent!==scene) return;
-      const material=object.material as THREE.MeshStandardMaterial;
-      if(material.map) return;
-      const key=JSON.stringify([material.type,material.color?.getHex(),material.emissive?.getHex(),material.emissiveIntensity,material.roughness,material.metalness,material.side,material.transparent,material.opacity,Object.keys(object.geometry.attributes).sort()]);
-      let batch=batches.get(key);if(!batch){batch={material,geometries:[],meshes:[]};batches.set(key,batch);}
-      const geometry=object.geometry.clone();geometry.applyMatrix4(object.matrixWorld);batch.geometries.push(geometry);batch.meshes.push(object);
-    });
-    batches.forEach(({material,geometries,meshes})=>{
-      if(meshes.length>1){const geometry=mergeGeometries(geometries,false);if(geometry){const merged=new THREE.Mesh(geometry,material);merged.castShadow=meshes.some(m=>m.castShadow);merged.receiveShadow=true;scene.add(merged);meshes.forEach(m=>{m.removeFromParent();m.geometry.dispose();if(m.material!==material)(m.material as THREE.Material).dispose();});}}
-      geometries.forEach(g=>g.dispose());
-    });
+    const snowWeather=makeMarketSnow(mobile);
+    scene.add(snowWeather.flakes);
 
     local.position.set(0.2, 0, 21);
     scene.add(local);
@@ -670,11 +643,29 @@ export default function MarketScene({
     const emptySeats: number[] = [];
     const target = new THREE.Vector3();
     let lastRendered=0;
+    const targetFrame=1000/(mobile?30:60);
+    let frameAverage=targetFrame;
+    let ratioCheck=previous+2500;
     const animate = (now: number) => {
-      if(indoor.current || document.hidden || now-lastRendered<(mobile?1000/30:1000/60)-1){animation=requestAnimationFrame(animate);return;}
+      if(indoor.current || document.hidden){
+        previous=now;
+        ratioCheck=now+2400;
+        animation=requestAnimationFrame(animate);
+        return;
+      }
+      if(now-lastRendered<targetFrame-1){animation=requestAnimationFrame(animate);return;}
       lastRendered=now;
-      const dt = Math.min(0.05, (now - previous) / 1000);
-      previous = now;
+      const elapsed=now-previous;
+      const dt=Math.min(.10,elapsed/1000);
+      previous=now;
+      frameAverage=THREE.MathUtils.lerp(frameAverage,Math.min(elapsed,120),.13);
+      if(now>=ratioCheck){
+        const overloaded=frameAverage>targetFrame*(mobile?1.32:1.45);
+        const clear=frameAverage<targetFrame*1.06;
+        const ratio=THREE.MathUtils.clamp(renderRatio+(overloaded?-.15:clear?.08:0),minRatio,nativeRatio);
+        if(ratio!==renderRatio){renderRatio=ratio;renderer.setPixelRatio(renderRatio);}
+        ratioCheck=now+(overloaded?2100:5000);
+      }
       const input = controls.current;
       const wheel = wheelState.current;
       const serverNow = Date.now() + (wheel?.clockOffset ?? 0);
@@ -887,20 +878,18 @@ export default function MarketScene({
           }
         }
       });
-      const points = snowGeometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < snowCount; i++) {
-        const yIndex = i * 3 + 1;
-        snowPositions[yIndex] -= (0.9 + (i % 5) * 0.18) * dt;
-        snowPositions[i * 3] += Math.sin(now * 0.00025 + i) * 0.002;
-        if (snowPositions[yIndex] < 0.1) {
-          snowPositions[yIndex] = 12 + Math.random() * 3;
-          snowPositions[i * 3] = (Math.random() - 0.5) * 80;
+      snowWeather.update(dt);
+      fountainLight.intensity=26+Math.sin(now*.002)*5;
+      for(const {mesh,radius,y} of jetRings){
+        for(let i=0;i<mesh.count;i++){
+          const angle=i*Math.PI/12;
+          jetTransform.position.set(Math.sin(angle)*radius,y,Math.cos(angle)*radius);
+          jetTransform.scale.y=.8+.2*Math.sin(now*.004+i);
+          jetTransform.updateMatrix();
+          mesh.setMatrixAt(i,jetTransform.matrix);
         }
+        mesh.instanceMatrix.needsUpdate=true;
       }
-      points.needsUpdate = true;
-      snowflakes.rotation.y = Math.sin(now * 0.00005) * 0.02;
-      fountainLight.intensity=32+Math.sin(now*.002)*9;
-      jets.forEach((jet,i)=>jet.scale.y=.8+.2*Math.sin(now*.004+i));
       animateFireworks(dt, riding);
       sleigh.position.x = -30 + (now * .0024) % 60;
       sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
@@ -948,6 +937,7 @@ export default function MarketScene({
       sleighDeer.forEach(disposeAvatar);
       disposeAvatar(santaSeat);
       renderer.dispose();
+      renderer.forceContextLoss();
       mount.removeChild(renderer.domElement);
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite || object instanceof THREE.Line) {
@@ -955,9 +945,10 @@ export default function MarketScene({
           const material = object.material;
           if (Array.isArray(material)) material.forEach((item) => item.dispose());
           else {
-            if(material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+            if(material instanceof THREE.MeshBasicMaterial || material instanceof THREE.PointsMaterial || material instanceof THREE.SpriteMaterial) material.map?.dispose();
             material?.dispose();
           }
+          if(object instanceof THREE.InstancedMesh) object.dispose();
         }
       });
     };

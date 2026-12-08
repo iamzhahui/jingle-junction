@@ -267,8 +267,12 @@ export default function MarketExperience() {
       const response=await fetch("/api/market-room",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,ack:ackEvents.current.slice(-40)}),signal:controller.signal});
       if(!response.ok)throw new Error("Room unavailable");
       const data=await response.json() as {players:PlayerState[];events:SocialEvent[]};
-      socialReceive.current(data.events??[]);setPeers(data.players.filter(p=>p.id!==playerRef.current.id));
-      playersRef.current=new Map(data.players.filter(p=>p.id!==playerRef.current.id).map(p=>[p.id,p]));setOnlineCount(data.players.length);setConnection("online");
+      socialReceive.current(data.events??[]);
+      const visitors=data.players.filter(p=>p.id!==playerRef.current.id);
+      setPeers(previous=>previous.length===visitors.length && previous.every((peer,i)=>
+        peer.id===visitors[i].id && peer.name===visitors[i].name
+      ) ? previous : visitors);
+      playersRef.current=new Map(visitors.map(p=>[p.id,p]));setOnlineCount(data.players.length);setConnection("online");
     }catch{if(!controller.signal.aborted)setConnection("offline");}
     if(!controller.signal.aborted)timer=setTimeout(sync,650);};void sync();
     const leave=()=>navigator.sendBeacon("/api/market-room",new Blob([JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,leave:true})],{type:"application/json"}));

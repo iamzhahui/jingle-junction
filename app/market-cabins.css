@@ -143,7 +143,7 @@
 }
 @media(prefers-reduced-motion:reduce) { .cabin-plate[data-eating="true"] > span { animation:none; } }
 
-.table-pin, .table-guest, .table-dish { position:absolute; transform:translate(-50%,-50%); }
+.table-pin { position:absolute; transform:translate(-50%,-50%); }
 .table-pin {
   display:grid; justify-items:center; align-items:center; width:42px; height:42px; padding:0; border-radius:50%;
   background:#31231f; border:1px solid #ffdb99; box-shadow:0 2px 9px #0007;
@@ -151,11 +151,4 @@
 }
 .table-pin:hover { background:#f1be7e; color:#2c1c1a; }
 .table-pin:focus-visible { outline:2px solid #fff2cf; outline-offset:2px; }
-.table-guest { pointer-events:none; }
-.table-guest .cabin-avatar { width:clamp(39px,7vw,83px); height:clamp(47px,8.3vw,99px); }
-.table-dish {
-  pointer-events:none; display:grid; place-items:center; width:32px; height:22px;
-  border-radius:50%; background:#fff1d4; box-shadow:0 2px 5px #0007; font-size:16px;
-}
-.table-dish[data-eating="true"] { opacity:.72; }
 @media(max-width:760px) { .table-pin { width:33px; height:33px; font-size:13px; } }
