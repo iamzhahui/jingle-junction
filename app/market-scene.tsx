@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
+import { CABINS, type CabinId } from "../lib/market-cabins";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
 import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
 
 export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
-export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree"; index?: number };
+export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree" | "board"; index?: number } | { kind: "cabin"; cabin: CabinId };
 export type GiftMotion = { id: string; peer: string; direction: "send" | "receive" };
 export type WheelState = { status: WheelStatus; clockOffset: number };
 const SKI_DURATION = 7;
@@ -138,29 +139,114 @@ function buildStreetLamp(scene: THREE.Scene, x: number, z: number) {
   scene.add(light);
 }
 
-function buildCabin(scene: THREE.Scene, x: number, z: number, angle: number) {
-  const cabin = new THREE.Group();
-  cabin.position.set(x, 0, z);
-  cabin.rotation.y = angle;
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 4), mat(0x755341));
-  walls.position.y = 1.75;
-  cabin.add(walls);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.7, 2.4, 4), mat(0x304f47));
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = 4.2;
-  cabin.add(roof);
-  for (const side of [-1, 1]) {
-    const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.12, 0.12), mat(0x443a34));
-    windowFrame.position.set(side * 1.5, 2.05, 2.04);
-    cabin.add(windowFrame);
-    const windowGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.73, 0.9), new THREE.MeshBasicMaterial({ color: 0xffcc76 }));
-    windowGlow.position.set(side * 1.5, 2.05, 2.12);
-    cabin.add(windowGlow);
-  }
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.12), mat(0x304f47));
-  door.position.set(0, 0.95, 2.05);
-  cabin.add(door);
+function addDoorSign(parent: THREE.Group, text: string, background: string, y: number, z: number, width: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width=640;
+  canvas.height=144;
+  const ctx=canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle=background;
+  ctx.fillRect(0,0,640,144);
+  ctx.strokeStyle="#e8ba72";
+  ctx.lineWidth=5;
+  ctx.strokeRect(10,10,620,124);
+  ctx.fillStyle="#fff1c7";
+  ctx.font="bold 53px Georgia";
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(text,320,74,575);
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(width,width*.225),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));
+  sign.position.set(0,y,z);
+  parent.add(sign);
+}
+
+function buildCabin(scene: THREE.Scene, {id,x,z,yaw,wall,roof,trim,sign}: typeof CABINS[number], hits: THREE.Object3D[]) {
+  const cabin=new THREE.Group();
+  cabin.position.set(x,0,z);
+  cabin.rotation.y=yaw;
   scene.add(cabin);
+  const main=mat(wall), accent=mat(roof), gold=mat(trim), snow=mat(0xe4edf1);
+  const cinema=id==="cinema", restaurant=id==="restaurant";
+  const width=cinema?6.2:restaurant?5.8:5;
+  const depth=4.5;
+  const front=depth/2;
+  const addBox=(w:number,h:number,d:number,a:number,b:number,c:number,material:THREE.Material)=>{
+    const box=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+    box.position.set(a,b,c);
+    cabin.add(box);
+    hits.push(box);
+    box.userData.cabin=id;
+    return box;
+  };
+  addBox(width,3.6,depth,0,1.8,0,main);
+  addBox(width+.4,.28,depth+.35,0,.14,0,accent);
+  if(cinema){
+    addBox(width+.6,.5,depth+.6,0,3.87,0,accent);
+    addBox(width+.7,.12,depth+.68,0,4.18,0,snow);
+    addBox(width-.25,.23,.9,0,2.63,front+.31,gold);
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(.54),new THREE.MeshBasicMaterial({color:trim}));
+    star.position.set(0,4.58,front-.14);
+    star.rotation.z=.3;
+    cabin.add(star);
+  }else{
+    const pitched = new THREE.Mesh(new THREE.ConeGeometry(1,2.25,4),accent);
+    pitched.scale.set((width+.65)/Math.SQRT2,1,(depth+.7)/Math.SQRT2);
+    // Apply the rectangular footprint in cabin axes after orienting the square roof.
+    pitched.geometry.rotateY(Math.PI/4);
+    pitched.position.y=4.66;
+    pitched.userData.cabin=id;
+    cabin.add(pitched);hits.push(pitched);
+    addBox(.57,1.17,.68,-width*.28,4.70,-.69,main);
+    addBox(.72,.13,.82,-width*.28,5.34,-.69,snow);
+    addBox(width+.65,.16,.18,0,3.58,front+.22,snow);
+  }
+  addBox(restaurant?1.34:1.06,2.13,.21,0,1.10,front+.07,accent);
+  addBox(.09,.10,.10,.36,1.05,front+.24,gold);
+  addBox(1.9,.14,.75,0,.075,front+.28,snow);
+  const glow=new THREE.MeshBasicMaterial({color:trim});
+  for(const side of [-1,1]){
+    const wx=side*width*.32;
+    addBox(restaurant?1.55:1.10,1.27,.13,wx,1.93,front+.08,accent);
+    addBox(restaurant?1.36:.94,1.08,.08,wx,1.93,front+.17,glow);
+    addBox(.065,1.07,.1,wx,1.93,front+.235,accent);
+    addBox(restaurant?1.36:.94,.065,.1,wx,1.93,front+.235,accent);
+    if(id==="vintage"){
+      const wreath=new THREE.Mesh(new THREE.TorusGeometry(.25,.075,8,18),mat(0x2e563c));
+      wreath.position.set(wx,2.48,front+.26);cabin.add(wreath);
+    }
+  }
+  if(restaurant||id==="workshop"){
+    const awning=addBox(restaurant?3.75:2.9,.13,.76,0,2.62,front+.25,accent);
+    awning.rotation.x=.13;
+  }
+  addDoorSign(cabin,sign,cinema?"#382343":"#392a22",3.17,front+.18,cinema?3.75:3.2);
+}
+
+const BOARD_X=6.45;
+const BOARD_Z=WHEEL_BOARD_Z-1.45;
+
+function buildNoteBoard(scene: THREE.Scene, hits: THREE.Object3D[]) {
+  const board=new THREE.Group();
+  board.position.set(BOARD_X,0,BOARD_Z);
+  board.rotation.y=-.32;
+  scene.add(board);
+  const wood=mat(0x634131);
+  for(const x of [-1.32,1.32]){
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.18,2.70,.24),wood);
+    post.position.set(x,1.35,0);board.add(post);
+  }
+  const panel=new THREE.Mesh(new THREE.BoxGeometry(3.10,1.8,.24),wood);
+  panel.position.y=1.71;panel.userData.noteBoard=true;board.add(panel);hits.push(panel);
+  const colors=[0xffd876,0xe68f9e,0xb4c39e,0xa9c9e6,0xf4cc92];
+  for(let i=0;i<8;i++){
+    const paper=new THREE.Mesh(new THREE.PlaneGeometry(.45,.39),new THREE.MeshBasicMaterial({color:colors[i%colors.length],side:THREE.DoubleSide}));
+    paper.position.set((i%4-1.5)*.63,i<4?1.75:1.17,.126);
+    paper.rotation.z=(i%3-1)*.16;
+    paper.userData.noteBoard=true;board.add(paper);hits.push(paper);
+  }
+  addDoorSign(board,"WINTER NOTES","#58352c",2.32,.13,2.72);
 }
 
 export default function MarketScene({
@@ -169,6 +255,9 @@ export default function MarketScene({
   controls,
   players,
   onVendor,
+  onCabin,
+  onBoard,
+  indoor,
   onNearby,
   activityRef,
   wheelState,
@@ -182,6 +271,9 @@ export default function MarketScene({
   controls: React.MutableRefObject<{ x: number; z: number }>;
   players: React.MutableRefObject<Map<string, PlayerState>>;
   onVendor: (index: number) => void;
+  onCabin: (cabin: CabinId) => void;
+  onBoard: () => void;
+  indoor: React.MutableRefObject<boolean>;
   onNearby: (target: NearbyTarget | null) => void;
   activityRef: React.MutableRefObject<MarketActivity | null>;
   wheelState: React.MutableRefObject<WheelState | null>;
@@ -261,13 +353,17 @@ export default function MarketScene({
         : Math.abs(z)<=6 ? (z<0 ? 0 : Math.PI) : Math.atan2(-x,-z);
       buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, facing);
     }
-    // Curving sightlines and two destinations beyond the shopping lane.
-    // Yellow-marked cabins turn their doors toward the cross street, with slight variation.
-    const cabinSites:[number,number,number][]=[[-19,18,Math.PI+.14],[17,19,Math.PI-.18],[-16,33,.4],[-24,-19,1.2]];
-    cabinSites.forEach(([x,z,a])=>buildCabin(scene,x,z,a));
+    const cabinSites= CABINS.map(({x,z})=>[x,z] as const);
+    CABINS.forEach(cabin=>buildCabin(scene,cabin,hitTargets));
+    buildNoteBoard(scene,hitTargets);
     const treeSites:[number,number][]=[[-18,9],[-24,27],[16,-20],[-28,8],[-10,-26],[12,29],[-16,-12],[24,17],[-26,-8],[18,-13]];
-    treeSites.filter(([x,z])=>!cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<6)
-      && !stallSites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<3.5)).forEach(([x,z])=>buildPine(scene,x,z,1.4));
+    // Denser grove in the snowy clearing by the ski slope. Keep the pistes, paths and entrances open.
+    const grove: [number,number][] = [[12,-28],[15,-24],[16,-30],[20,-30],[20,-24],[22,-11],[22,-16],[24,-20],[28,-23],[33,-25],[36,-24],[40,-22],[42,-18],[45,-14],[25,-25],[30,-28],[21,-24],[34,-29]];
+    const availableForTrees=([x,z]: readonly [number,number])=>Math.abs(x)>4.7 && Math.abs(z)>4.7
+      && !cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<5.7)
+      && !stallSites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<3.5)
+      && skiTerrainHeight(x,z)<.16 && Math.hypot(x-7,z-32)>4 && Math.hypot(x-BOARD_X,z-BOARD_Z)>3.5;
+    [...treeSites,...grove].filter(availableForTrees).forEach(([x,z],i)=>buildPine(scene,x,z,1.19+(i%4)*.17));
     buildSkiHill(scene);
 
     // The snowman's local +Z points toward the Christmas tree.
@@ -351,11 +447,10 @@ export default function MarketScene({
       const angle = i / 48 * Math.PI * 2;
       const radius = 29 + (i % 5) * 2.1;
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-      if (Math.hypot(x,z)<16 || Math.abs(x)<4.7 || Math.abs(z)<4.7 || cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<6)) continue;
+      if (Math.hypot(x,z)<16 || !availableForTrees([x,z]) || grove.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<3.5)) continue;
       if ((x > 18 && Math.abs(z) < 24) || (x < -24 && Math.abs(z) < 5) || (z < -24 && Math.abs(x) < 7)) continue;
       buildPine(scene, x, z, 1.3 + i % 4 * 0.23);
     }
-    [[-36,-22,0.5],[41,-25,-0.5],[-37,28,1]].forEach(([x,z,a]) => buildCabin(scene,x,z,a));
     for (let i = 0; i < 16; i++) {
       const angle = i / 16 * Math.PI * 2;
       buildStreetLamp(scene, Math.cos(angle) * 12.3, Math.sin(angle) * 12.3);
@@ -374,8 +469,8 @@ export default function MarketScene({
       scene.add(bench);
     });
     const fountain = new THREE.Group();
-    fountain.position.set(0, 0, 27);
-    fountain.scale.setScalar(.70);
+    fountain.position.set(7, 0, 32);
+    fountain.scale.setScalar(.53);
     scene.add(fountain);
     const stone = mat(0xe8ddc4, .48);
     const water = new THREE.MeshStandardMaterial({color:0x57c9ce,metalness:.4,roughness:.16,emissive:0x146c89,emissiveIntensity:.7});
@@ -399,8 +494,8 @@ export default function MarketScene({
     const petal = new THREE.SphereGeometry(.095,8,6);
     const bloomColors = [mat(0xe997be),mat(0xb88cda),mat(0xe4afd9),mat(0xf2bd79),mat(0x427655)];
     for(let i=0;i<30;i++){
-      const angle=i*2.39996, radius=2.87+(i%4)*.11;
-      const x=Math.cos(angle)*radius, z=27+Math.sin(angle)*radius;
+      const angle=i*2.39996, radius=2.20+(i%4)*.08;
+      const x=fountain.position.x+Math.cos(angle)*radius, z=fountain.position.z+Math.sin(angle)*radius;
       for(let j=0;j<7;j++){
         const blossom=new THREE.Mesh(petal,bloomColors[j===6?3:j===5?4:i%3]);
         const a=j*Math.PI*2/5;
@@ -521,7 +616,10 @@ export default function MarketScene({
       const stallHit = raycaster.intersectObjects(hitTargets, false)[0];
       if (stallHit) {
         const vendorIndex = stallHit.object.userData.vendorIndex;
-        if (typeof vendorIndex === "number") onVendor(vendorIndex);
+        const cabin=stallHit.object.userData.cabin as CabinId|undefined;
+        if (cabin) onCabin(cabin);
+        else if (stallHit.object.userData.noteBoard) onBoard();
+        else if (typeof vendorIndex === "number") onVendor(vendorIndex);
         return;
       }
       const groundHit = raycaster.intersectObjects([snow], false)[0];
@@ -573,7 +671,7 @@ export default function MarketScene({
     const target = new THREE.Vector3();
     let lastRendered=0;
     const animate = (now: number) => {
-      if(document.hidden || now-lastRendered<(mobile?1000/30:1000/60)-1){animation=requestAnimationFrame(animate);return;}
+      if(indoor.current || document.hidden || now-lastRendered<(mobile?1000/30:1000/60)-1){animation=requestAnimationFrame(animate);return;}
       lastRendered=now;
       const dt = Math.min(0.05, (now - previous) / 1000);
       previous = now;
@@ -692,7 +790,7 @@ export default function MarketScene({
       }
       if (!leavingSeat && !activityRef.current) {
         local.position.x = THREE.MathUtils.clamp(local.position.x, -29, 32);
-        local.position.z = THREE.MathUtils.clamp(local.position.z, -29, 31);
+        local.position.z = THREE.MathUtils.clamp(local.position.z, -31, 36);
         local.position.y = skiTerrainHeight(local.position.x, local.position.z);
       }
       if(giftOther&&giftProgress<1&&!activityRef.current&&length<.05){
@@ -703,14 +801,17 @@ export default function MarketScene({
       if (now-lastZoneCheck>250) {
         lastZoneCheck=now;
         let zone: NearbyTarget | null = null;
-        if (Math.hypot(local.position.x, local.position.z - WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
+        const cabin= CABINS.find(({x,z,yaw})=>Math.hypot(local.position.x-x-2.5*Math.sin(yaw),local.position.z-z-2.5*Math.cos(yaw))<3);
+        if(cabin) zone={kind:"cabin",cabin:cabin.id};
+        else if(Math.hypot(local.position.x-BOARD_X,local.position.z-BOARD_Z)<3.6) zone={kind:"board"};
+        else if (Math.hypot(local.position.x, local.position.z - WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
         else if (local.position.x > 17 && local.position.z > -9 && local.position.z < 28) zone = { kind: "ski" };
         else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 9) zone={kind:"slide"};
         else if(benchSites.some(([x,z])=>Math.hypot(local.position.x-x,local.position.z-z)<3)) zone={kind:"bench"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
         else for(let i=0;i<npcPositions.length;i++) if(Math.hypot(local.position.x-npcPositions[i][0],local.position.z-npcPositions[i][1])<2.5){zone={kind:"npc",index:i};break;}
         if(!zone) for(let i=0;i<stallSites.length;i++) if(Math.hypot(local.position.x-stallSites[i][0],local.position.z-stallSites[i][1])<4.2){zone={kind:"vendor",index:i};break;}
-        const key=zone ? zone.kind+String(zone.index??"") : "";
+        const key=zone ? zone.kind+(zone.kind==="cabin"?zone.cabin:String(zone.index??"")) : "";
         if(key!==lastZone){lastZone=key;onNearby(zone);}
       }
 
@@ -853,11 +954,14 @@ export default function MarketScene({
           object.geometry?.dispose();
           const material = object.material;
           if (Array.isArray(material)) material.forEach((item) => item.dispose());
-          else material?.dispose();
+          else {
+            if(material instanceof THREE.MeshBasicMaterial) material.map?.dispose();
+            material?.dispose();
+          }
         }
       });
     };
-  }, [avatar, name, controls, players, onVendor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion]);
+  }, [avatar, name, controls, players, onVendor, onCabin, onBoard, indoor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion]);
 
   return <div ref={mountRef} className="market-canvas" aria-label="A snowy Christmas market you can explore" />;
 }

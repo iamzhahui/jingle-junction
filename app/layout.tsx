@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./market-cabins.css";
 
 export const metadata: Metadata = {
   title: "Jingle Junction · 叮铃集市",

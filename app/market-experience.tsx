@@ -4,6 +4,9 @@ import { Realtime } from "ably";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
 const MarketScene = lazy(()=>import("./market-scene"));
+import { cabinName, type CabinId } from "../lib/market-cabins";
+const MarketCabin = lazy(()=>import("./market-cabins"));
+const MarketNoteBoard = lazy(()=>import("./market-note-board"));
 import { CABIN_COUNT, type WheelStatus } from "../lib/ferris-wheel";
 
 const avatarChoices: { id: AvatarId; title: string; subtitle: string; icon: string }[] = [
@@ -82,7 +85,11 @@ export default function MarketExperience() {
   const giftTransfers=useRef(new Map<string,string>());
   const launchTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const socialReceive=useRef<(events:SocialEvent[])=>void>(()=>{});
-  const [hudVisible, setHudVisible] = useState(true);
+  const [cabin, setCabin] = useState<CabinId | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const indoor = useRef(false);
+  const cabinGuest = useRef<string | null>(null);
+  const cinemaGuest = useRef<string | null>(null);
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
   const [language,setLanguage]=useState<"zh"|"en">("zh");
   const t=translations[language];
@@ -128,6 +135,33 @@ export default function MarketExperience() {
   }, []);
 
   const onVendor = useCallback((index: number) => setVendorIndex(index), []);
+  const onCabin = useCallback((id: CabinId) => {
+    if(activityRef.current || indoor.current) return;
+    cinemaGuest.current=makeGuestId();
+    indoor.current=true;
+    moveRef.current={x:0,z:0};
+    setBoardOpen(false);
+    setChatOpen(false);
+    setVendorIndex(null);
+    setDialogue(null);
+    setCabin(id);
+  }, []);
+  const closeCabin = useCallback(() => {
+    indoor.current=false;
+    setCabin(null);
+  }, []);
+  const onBoard = useCallback(() => {
+    if(activityRef.current || indoor.current) return;
+    cabinGuest.current ??= makeGuestId();
+    setChatOpen(false);
+    setBoardOpen(true);
+  }, []);
+  const checkoutCabin = (title:string,icon:string,price:number,gift:boolean) => {
+    if(wallet < price) return false;
+    setWallet(value=>value-price);
+    if(gift)setGifts(items=>[...items,{id:makeGuestId(),title,icon}]);
+    return true;
+  };
   const onNearby = useCallback((target: NearbyTarget | null) => setNearby(target), []);
   const onPosition = useCallback((x: number, y: number, z: number, facing: number) => {
     Object.assign(positionRef.current, { x, y, z, facing,pose:activityRef.current??"walk" });
@@ -193,7 +227,7 @@ export default function MarketExperience() {
     if (!joined) return;
     const pressed = new Set<string>();
     const keyDown = (event: KeyboardEvent) => {
-      if (["input", "textarea"].includes((event.target as HTMLElement)?.tagName?.toLowerCase())) return;
+      if (indoor.current || ["input", "textarea", "select"].includes((event.target as HTMLElement)?.tagName?.toLowerCase())) return;
       const key = event.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
         event.preventDefault();
@@ -476,10 +510,9 @@ export default function MarketExperience() {
   };
 
   return (
-    <main className={`market-shell ${hudVisible ? "" : "hud-hidden"}`}>
-      {joined && <button className="hud-toggle" onClick={() => setHudVisible(!hudVisible)}>{hudVisible ? "−" : "+"}</button>}
+    <main className="market-shell">
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
+      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onCabin={onCabin} onBoard={onBoard} indoor={indoor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 
@@ -504,6 +537,7 @@ export default function MarketExperience() {
                 setActivity(null);
                 setBoarding(false);
                 setNearby(null);
+                setBoardOpen(false);
                 setJoined(false);
                 setConnection("idle");
               }}>♙</button>
@@ -512,19 +546,22 @@ export default function MarketExperience() {
           <button className="chat-toggle" onClick={()=>setChatOpen(!chatOpen)}>{language==="zh"?"在线聊天 / 结伴":"Chat / Together"} · {peers.length}</button>
           <div className="bottom-hud">
             <div className="market-card"><span className="eyebrow">{language==="zh"?"今夜 · 集市广场":"TONIGHT AT THE SQUARE"}</span><h2>{room === "main-square" ? t.title : `${language==="zh"?"集市小屋":"Market Cabin"} ${room.slice(-2)}`}</h2><p>{t.subtitle}</p></div>
-            <div className="control-hint">{t.move}</div>
-            {connection === "online" && <div className="online-stack"><div className="online-avatars"><span>🎅</span><span>🧝</span><span>🧣</span></div><span>{language==="zh"?"和朋友一起过节":"Celebrate with friends"}</span></div>}
+
           </div>
           {narrow && <div className="mobile-stick" onPointerDown={pointerDown} onPointerMove={(event) => { if (event.buttons) updateStick(event); }} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}><div className="stick-knob">✦</div></div>}
           {connection === "offline" && <div className="connection-note">{language==="zh"?"实时房间暂不可用 · 你仍可以先逛一圈":t.offline}</div>}
         </>
       )}
-      {activity === "rest" && <div className="nearby-action"><button onClick={()=>{activityRef.current=null;setActivity(null);}}>{language==="zh"?"起身继续逛":"Stand up"}</button></div>}
+      {activity === "rest" && <button className="stand-alone-action" onClick={()=>{activityRef.current=null;setActivity(null);}}>{language==="zh"?"起身继续逛":"Stand up"}</button>}
       {activity === "wheel" && (
         <div className="nearby-action" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
       )}
-      {joined && nearby && !activity && vendorIndex === null && !bagOpen && !dialogue && (
-        nearby.kind === "wheel" ? (
+      {joined && nearby && !activity && vendorIndex === null && !bagOpen && !dialogue && !cabin && !boardOpen && (
+        nearby.kind === "cabin" ? (
+          <div className="nearby-action"><span>{cabinName(nearby.cabin,language)}</span><button onClick={()=>onCabin(nearby.cabin)}>{language==="zh"?"进小屋":"Enter cabin"}</button></div>
+        ) : nearby.kind === "board" ? (
+          <div className="nearby-action"><span>{language==="zh"?"冬夜留言板":"Winter Notes"}</span><button onClick={onBoard}>{language==="zh"?"看留言":"Read notes"}</button></div>
+        ) : nearby.kind === "wheel" ? (
           <div className="nearby-action">
             <span>{language === "zh" ? "烟花摩天轮" : "Fireworks Ferris Wheel"}{wheelOccupancy !== null && <small className="wheel-capacity"> {wheelOccupancy}/{CABIN_COUNT}</small>}</span>
             <button disabled={boarding || wheelOccupancy === CABIN_COUNT} onClick={() => void boardWheel()}>
@@ -533,6 +570,7 @@ export default function MarketExperience() {
                 : boarding ? (language === "zh" ? "正在登舱…" : "Boarding…")
                 : (language === "zh" ? "坐摩天轮" : "Ride the Ferris wheel")}
             </button>
+            <button className="wheel-note-action" onClick={onBoard}>{language==="zh"?"留言板":"Note board"}</button>
           </div>
         ) : (
           <div className="nearby-action">
@@ -543,7 +581,7 @@ export default function MarketExperience() {
                 setDialogue((language === "zh" ? greetings : greetingsEn)[(nearby.index ?? 0) % greetings.length]);
               } else if (nearby.kind === "vendor") setVendorIndex(nearby.index ?? 0);
               else if(nearby.kind === "bench"){activityRef.current="rest";setActivity("rest");}
-              else if (nearby.kind !== "wheel") play(nearby.kind === "tree" ? "dance" : nearby.kind);
+              else if (nearby.kind === "ski" || nearby.kind === "slide" || nearby.kind === "tree") play(nearby.kind === "tree" ? "dance" : nearby.kind);
             }}>{nearby.kind === "ski" ? t.ski : nearby.kind === "slide" ? t.slide : nearby.kind === "vendor" ? t.vendor : nearby.kind === "bench" ? (language==="zh"?"坐下休息":"Sit down") : nearby.kind === "tree" ? t.dance : t.greet}</button>
           </div>
         )
@@ -552,7 +590,7 @@ export default function MarketExperience() {
         <button className="dialogue-end" aria-label={t.close} onClick={()=>setDialogue(null)}>×</button>
         <div className="eyebrow">{t.conversation}</div><h3>{nearby?.kind==="vendor"&&nearby.index!==undefined?(language==="zh"?vendors[nearby.index]?.title:vendorEnglish[nearby.index]):t.npc}</h3>
         <div className={`dialogue-line ${dialogueStep===1?"self-line":""}`}>
-          {dialogueStep!==1 && <div className="dialogue-portrait" style={portraitStyle((nearby?.index??0)%6)} />}
+          {dialogueStep!==1 && <div className="dialogue-portrait" style={portraitStyle((nearby && "index" in nearby ? nearby.index??0 : 0)%6)} />}
           <p className="speech-bubble">{dialogueStep===1?(language==="zh"?"你好呀，我想听听这里有什么有趣的地方。":"Hi! What should I explore around here?"):dialogue}</p>
           {dialogueStep===1 && <div className="dialogue-portrait self-portrait" style={portraitStyle(avatarChoices.findIndex(x=>x.id===avatar))} />}
         </div>
@@ -561,6 +599,12 @@ export default function MarketExperience() {
       {drink && <div className="drink-action"><span>🍷 {language==="zh"?"热红酒在手":"Mulled wine in hand"}</span><button onClick={()=>{setDrink(false);showToast(language==="zh"?"举杯、轻轻抿一口，肉桂香暖到了心里。":"You raise your cup and savor the cinnamon warmth.");}}>{language==="zh"?"举杯喝一口":"Take a sip"}</button></div>}
       {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 $${wallet} · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{peers.length>0?<select disabled={socialBusy} defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{peers.map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
+      {cabin && cinemaGuest.current && <Suspense fallback={<div className="cabin-loading" role="status">{language==="zh"?"正在打开小屋…":"Opening cabin…"}</div>}>
+        <MarketCabin key={cabin} cabin={cabin} language={language} avatar={avatar} room={room} guest={cinemaGuest.current} wallet={wallet} onClose={closeCabin} checkout={checkoutCabin} />
+      </Suspense>}
+      {boardOpen && cabinGuest.current && <Suspense fallback={null}>
+        <MarketNoteBoard language={language} guest={cabinGuest.current} name={guestName} onClose={()=>setBoardOpen(false)} />
+      </Suspense>}
       {!joined && (
         <div className="join-backdrop">
           <section className="join-card" role="dialog" aria-modal="true" aria-labelledby="join-title">

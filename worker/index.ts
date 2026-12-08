@@ -1,3 +1,4 @@
+import { handleCinema, handleMarketNotes, pruneMarketNotes } from "./market-cabins";
 import { handleMarketRoom } from "./market-room";
 import { handleFerrisWheel } from "./ferris-wheel";
 import handler from "vinext/server/fetch-handler";
@@ -7,7 +8,12 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env & { ABLY_API_KEY?: string }, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
-    if(url.pathname === "/api/market-room") return handleMarketRoom(request,env.DB,allowedRooms);
+    if (url.pathname === "/api/cinema") return handleCinema(request, env.DB, allowedRooms);
+    if (url.pathname === "/api/market-notes") return handleMarketNotes(request, env.DB);
+    if (url.pathname === "/api/market-room") {
+      ctx.waitUntil(pruneMarketNotes(env.DB));
+      return handleMarketRoom(request,env.DB,allowedRooms);
+    }
     if (url.pathname === "/api/ably-token") {
       return issueAblyToken(request, env.ABLY_API_KEY);
     }
