@@ -136,7 +136,7 @@ function bind(scene: THREE.Group, id: AvatarId): Template {
   addSkinWeights(geometry, segments, fit.height, id);
   model.updateMatrixWorld(true);
   model.bind(new THREE.Skeleton(bones));
-  const seatHeight = id==="snowman" ? .71 : id==="reindeer" ? .55 : .69-spineOrigin.y;
+  const seatHeight = id==="snowman" ? .71 : id==="reindeer" ? .55 : Math.max(0,.69-spineOrigin.y);
   return {model, armCount:fit.arms?.length??0, legCount:fit.legs?.length??0, height:fit.height, seatHeight};
 }
 
