@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { buildAvatar as makeAvatar, poseAvatar } from "./market-avatar";
+import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
 import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
 
@@ -412,6 +412,7 @@ export default function MarketScene({
     }
     const fountainLight=new THREE.PointLight(0x77e5ff,38,12,2);fountainLight.position.y=1;fountain.add(fountainLight);
     const animateFireworks = buildFireworks(scene, pixelRatio);
+    const local = makeAvatar(avatar, name);
     const sleigh=new THREE.Group();
     const sled=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.65,1.1),mat(0xa93235));
     sled.position.y=0.5;
@@ -420,21 +421,14 @@ export default function MarketScene({
     santaSeat.scale.setScalar(0.9);
     santaSeat.position.set(-0.25,0.7,0);
     sleigh.add(santaSeat);
+    const sleighDeer: THREE.Group[] = [];
     for(let i=0;i<4;i++){
-      const deer=new THREE.Group();
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.28,0.6,4,8),mat(0x9b6948));
-      torso.rotation.z=Math.PI/2;
-      deer.add(torso);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,9,7),mat(0xb7855b));
-      head.position.set(0.55,0.2,0);
-      deer.add(head);
-      for(const side of [-1,1]){
-        const antler=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.04,0.42,6),mat(0x6a4939));
-        antler.position.set(0.6,0.58,side*0.15);
-        deer.add(antler);
-      }
-      deer.position.set(2.5+i*1.6,0,i%2?0.6:-0.6);
+      const deer=makeAvatar("reindeer","");
+      deer.rotation.y=Math.PI/2;
+      deer.scale.setScalar(.78);
+      deer.position.set(2.5+i*1.6,.03,i%2?1:-.42);
       sleigh.add(deer);
+      sleighDeer.push(deer);
     }
     sleigh.position.set(-30,17,-10);
     scene.add(sleigh);
@@ -468,7 +462,6 @@ export default function MarketScene({
       geometries.forEach(g=>g.dispose());
     });
 
-    const local = makeAvatar(avatar, name);
     local.position.set(0.2, 0, 21);
     scene.add(local);
     const actors = new Map<string, THREE.Group>();
@@ -496,7 +489,7 @@ export default function MarketScene({
     const giftStart = new THREE.Vector3();
     const giftEnd = new THREE.Vector3();
     let giftId="", giftAt=0;
-    let restSeat: {x:number;y:number;z:number;yaw:number} | null=null;
+    let restSeat: {x:number;z:number;yaw:number} | null=null;
     const turnTowards=(actor:THREE.Group,yaw:number,dt:number)=>{
       const angle=yaw-actor.rotation.y;
       actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-14*dt));
@@ -602,7 +595,7 @@ export default function MarketScene({
         if(giftProgress>=1||!motion)return 0;
         const timing=actor===sender?Math.min(1,giftProgress*7,(.78-giftProgress)*5)
           :actor===receiver?Math.min(1,(giftProgress-.23)*5,(1-giftProgress)*7):0;
-        return Math.max(0,timing);
+        return Math.max(0,timing)*(actor===receiver?-1:1);
       };
       local.scale.setScalar(riding ? .51 : 1);
       if (riding) {
@@ -624,11 +617,11 @@ export default function MarketScene({
           const yaw=Math.atan2(-x,-z);
           const slots=[-.62,.62].map(offset=>({x:x+Math.cos(yaw)*offset,z:z-Math.sin(yaw)*offset}));
           const seat=slots.find(slot=>![...players.current.values()].some(peer=>peer.pose==="rest"&&Math.hypot(peer.x-slot.x,peer.z-slot.z)<.77))??slots[1];
-          restSeat={...seat,y:avatar==="snowman"?.72:.56,yaw};
+          restSeat={...seat,yaw};
         }
         local.position.x=THREE.MathUtils.damp(local.position.x,restSeat.x,12,dt);
         local.position.z=THREE.MathUtils.damp(local.position.z,restSeat.z,12,dt);
-        local.position.y=THREE.MathUtils.damp(local.position.y,restSeat.y,12,dt);
+        local.position.y=THREE.MathUtils.damp(local.position.y,avatarSeatHeight(local),12,dt);
         turnTowards(local,restSeat.yaw,dt);
         destination.copy(local.position);
       } else if(leavingSeat && !activityRef.current && restSeat){
@@ -637,7 +630,7 @@ export default function MarketScene({
         local.position.z=THREE.MathUtils.damp(local.position.z,restSeat.z+dz*.72,13,dt);
         local.position.y=THREE.MathUtils.damp(local.position.y,0,14,dt);
         destination.copy(local.position);
-        if(local.position.y<.035)restSeat=null;
+        if(Math.hypot(local.position.x-restSeat.x-dx*.72,local.position.z-restSeat.z-dz*.72)<.045)restSeat=null;
       } else if (activityRef.current) {
         if (!actionStart) {
           actionStart = now;
@@ -727,7 +720,7 @@ export default function MarketScene({
         lastPeers = peerKey;
         for (const [id, group] of [...actors]) {
           if (id !== "self" && !id.startsWith("npc-") && !peers.has(id)) {
-            scene.remove(group);
+            disposeAvatar(group);
             actors.delete(id);
           }
         }
@@ -754,27 +747,24 @@ export default function MarketScene({
         poseAvatar(group,Math.hypot(group.position.x-beforeX,group.position.z-beforeZ),dt,peer.pose,reach(group));
       });
 
-      present.visible=giftProgress<1&&Boolean(sender||receiver);
+      present.visible=giftProgress<1&&Boolean(motion);
       if(present.visible){
         const first=sender??local;
         const last=receiver??local;
-        giftStart.copy(first.position);
-        giftEnd.copy(last.position);
-        for(const [point,actor] of [[giftStart,first],[giftEnd,last]] as const){
-          point.y+=.94*actor.scale.y;
-          point.x+=Math.sin(actor.rotation.y)*.45;
-          point.z+=Math.cos(actor.rotation.y)*.45;
-        }
+        avatarGiftPoint(first,giftStart);
+        avatarGiftPoint(last,giftEnd);
         if(!sender)giftStart.y+=1.45;
         if(!receiver)giftEnd.y+=1.45;
         const travel=THREE.MathUtils.smoothstep(giftProgress,.18,.78);
         present.position.copy(giftStart).lerp(giftEnd,travel);
         const span=Math.hypot(giftEnd.x-giftStart.x,giftEnd.z-giftStart.z);
-        present.position.y+=Math.sin(Math.PI*travel)*THREE.MathUtils.clamp(span*.25,.45,2.2);
+        present.position.y+=Math.sin(Math.PI*travel)*THREE.MathUtils.clamp((span-.3)*.24,.06,2.2);
         present.rotation.y=travel*2.5;
         present.scale.setScalar(Math.max(.01,Math.min(1,giftProgress*9,(1-giftProgress)*8)));
       }
 
+      poseAvatar(santaSeat,0,dt,"wheel");
+      sleighDeer.forEach(deer=>poseAvatar(deer,2.35*dt,dt));
       actors.forEach((actor, id) => {
         if (id.startsWith("npc-")) {
           const home = npcPositions[Number(id.slice(4))];
@@ -853,6 +843,9 @@ export default function MarketScene({
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("jj-zoom", onZoom);
+      actors.forEach(disposeAvatar);
+      sleighDeer.forEach(disposeAvatar);
+      disposeAvatar(santaSeat);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       scene.traverse((object) => {
