@@ -581,10 +581,15 @@ export default function MarketExperience() {
 
       {vendorIndex !== null && (
         <section className="dialogue-card game-dialogue vendor-game-dialogue" role="dialog" aria-modal="false">
-          <button className="dialogue-end" aria-label={t.close} onClick={() => setVendorIndex(null)}>×</button>
-          <div className="dialogue-line"><div className="dialogue-portrait" style={portraitStyle((vendorIndex+1)%6)} /><div><div className="eyebrow">{language==="zh"?"集市小站":"A LITTLE MARKET STOP"}</div><h3>{(language==="zh"?vendors[vendorIndex]?.title:vendorEnglish[vendorIndex])}</h3><p className="dialogue-role">{t.seller}</p></div></div>
-          <p className="speech-bubble vendor-speech">{(language==="zh"?vendors[vendorIndex]?.description:descriptionEnglish[vendorIndex])}</p>
-          <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>{t.buy} · ${prices[vendorIndex]}</button>
+          <div className="dialogue-portrait" style={portraitStyle((vendorIndex+1)%6)} aria-hidden="true" />
+          <div className="vendor-dialogue-content">
+            <button className="dialogue-end" aria-label={t.close} onClick={() => setVendorIndex(null)}>×</button>
+            <div className="eyebrow">{language==="zh"?"集市小站":"A LITTLE MARKET STOP"}</div>
+            <h3>{language==="zh"?vendors[vendorIndex]?.title:vendorEnglish[vendorIndex]}</h3>
+            <p className="dialogue-role">{t.seller}</p>
+            <p className="vendor-description">{language==="zh"?vendors[vendorIndex]?.description:descriptionEnglish[vendorIndex]}</p>
+            <button className="vendor-action" onClick={() => { buy(vendorIndex); setVendorIndex(null); }}>{t.buy} · ${prices[vendorIndex]}</button>
+          </div>
         </section>
       )}
       {joined && chatOpen && <section className="social-panel" aria-label={language==="zh"?"在线聊天":"Online chat"}>

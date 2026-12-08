@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { buildAvatar as makeAvatar, poseAvatar } from "./market-avatar";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
 import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
 
@@ -14,201 +15,8 @@ const SKI_DURATION = 7;
 export type AvatarId = "santa" | "elf" | "reindeer" | "snowman" | "gingerbread" | "visitor";
 export type PlayerState = { id: string; name: string; avatar: AvatarId; x: number; y?: number; z: number; facing: number; pose?: string };
 
-const AVATARS: Record<AvatarId, { coat: number; trim: number; hat: number; skin: number }> = {
-  santa: { coat: 0xb83237, trim: 0xf5e9d4, hat: 0xb83237, skin: 0xe8b994 },
-  elf: { coat: 0x315a43, trim: 0xc4483d, hat: 0x315a43, skin: 0xe6b58d },
-  reindeer: { coat: 0x86563d, trim: 0xe2bd75, hat: 0x86563d, skin: 0xe2b893 },
-  snowman: { coat: 0xe9e6d9, trim: 0x537c91, hat: 0x557b8a, skin: 0xf6f2e7 },
-  gingerbread: { coat: 0x9b603d, trim: 0xf3e2b9, hat: 0x9b603d, skin: 0xc58956 },
-  visitor: { coat: 0x536b80, trim: 0xc4473d, hat: 0xc4473d, skin: 0xe7b995 },
-};
-
 function mat(color: number, roughness = 0.92) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
-}
-
-function makeAvatar(avatar: AvatarId, name: string) {
-  const palette = AVATARS[avatar] ?? AVATARS.visitor;
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.32, 5, 10), mat(palette.coat));
-  body.position.y = 0.53;
-  body.castShadow = true;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), mat(palette.skin));
-  head.position.y = 1.13;
-  head.castShadow = true;
-  group.add(head);
-
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.075, 6, 12), mat(palette.trim));
-  scarf.rotation.x = Math.PI / 2;
-  scarf.position.y = 0.92;
-  group.add(scarf);
-
-  const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.12, 10), mat(palette.trim));
-  hatBase.position.y = 1.37;
-  group.add(hatBase);
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.23, avatar === "elf" ? 0.52 : 0.4, 8), mat(palette.hat));
-  hat.position.y = 1.62;
-  hat.rotation.z = avatar === "elf" ? -0.18 : 0;
-  group.add(hat);
-  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mat(palette.trim));
-  pom.position.set(avatar === "elf" ? -0.05 : 0, 1.84, 0);
-  group.add(pom);
-
-  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.28, 7), mat(0x443e3c));
-  legs.position.set(0, 0.14, 0);
-  group.add(legs);
-  legs.visible = false;
-  const walkParts: THREE.Object3D[] = [];
-  for (const side of [-1, 1]) {
-    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 4, 8), mat(palette.coat));
-    sleeve.position.set(side * 0.34, 0.67, 0);
-    sleeve.rotation.z = side * -0.32;
-    group.add(sleeve);
-    walkParts.push(sleeve);
-    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), mat(palette.trim));
-    mitten.position.set(side * 0.43, 0.37, 0.02);
-    group.add(mitten);
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.34), mat(0x332f36));
-    boot.position.set(side * 0.15, 0.11, 0.08);
-    group.add(boot);
-    walkParts.push(boot);
-    const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,4,8),mat(0x403b3c));thigh.rotation.x=Math.PI/2;thigh.position.set(side*.15,.12,.28);thigh.visible=false;group.add(thigh);
-    if(side<0)group.userData.seatedLegs=[];(group.userData.seatedLegs as THREE.Mesh[]).push(thigh);
-    const ski = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.07,1.18),mat(side<0?0x315e72:0xb44843));
-    ski.position.set(side*0.15,0.025,0.42); ski.visible=false; group.add(ski);
-    if(side<0) group.userData.skiBoards=[];
-    (group.userData.skiBoards as THREE.Mesh[]).push(ski);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), mat(0x352f35));
-    eye.position.set(side * 0.105, 1.15, 0.263);
-    group.add(eye);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0xd58c84));
-    cheek.position.set(side * 0.18, 1.08, 0.226);
-    group.add(cheek);
-  }
-  const coatHem = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.41, 0.19, 12), mat(palette.trim));
-  coatHem.position.y = 0.26;
-  group.add(coatHem);
-  const noseFace = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(avatar === "snowman" ? 0xe58b43 : palette.skin));
-  noseFace.position.set(0, 1.09, 0.29);
-  group.add(noseFace);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 6, 16), mat(palette.trim));
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 0.94;
-  group.add(collar);
-  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.28,0.035,6,16),mat(avatar==="gingerbread"?0xf3e2b9:0x8d6245));
-  belt.rotation.x=Math.PI/2; belt.position.y=.42; group.add(belt);
-  for(const y of [.56,.73]){const button=new THREE.Mesh(new THREE.SphereGeometry(.04,8,6),mat(avatar==="gingerbread"?0xf3e2b9:0xe3bd73));button.position.set(0,y,.3);group.add(button);}
-  for(const side of [-1,1]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(palette.skin));ear.scale.set(1,.78,.45);ear.position.set(side*.27,1.12,.03);group.add(ear);const brow=new THREE.Mesh(new THREE.BoxGeometry(.09,.025,.025),mat(0x56443b));brow.position.set(side*.105,1.24,.265);brow.rotation.z=side*-.1;group.add(brow);}
-  const mouth=new THREE.Mesh(new THREE.TorusGeometry(.07,.018,5,12,Math.PI),mat(0x744e43));mouth.position.set(0,1.01,.27);mouth.rotation.z=Math.PI;group.add(mouth);
-
-  if (avatar === "reindeer") {
-    for (const side of [-1, 1]) {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.28, 6), mat(0x77513c));
-      stem.position.set(side * 0.19, 1.48, 0);
-      stem.rotation.z = side * -0.16;
-      group.add(stem);
-      const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.18, 6), mat(0x77513c));
-      tine.position.set(side * 0.28, 1.6, 0);
-      tine.rotation.z = side * 0.55;
-      group.add(tine);
-    }
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat(0xa83a35));
-    nose.position.set(0, 1.1, 0.24);
-    group.add(nose);
-  }
-  if (avatar === "snowman") {
-    body.visible = false;
-    coatHem.visible = false;
-    scarf.visible = false;
-    for (const [radius, y] of [[0.38, 0.42], [0.3, 0.83]]) {
-      const snowBall = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 12), mat(0xf2f0e7));
-      snowBall.position.y = y;
-      group.add(snowBall);
-    }
-    const button = mat(0x394d57);
-    for (const y of [0.44, 0.62, 0.8]) {
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), button);
-      dot.position.set(0, y, 0.29);
-      group.add(dot);
-    }
-    const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 6), mat(0xd7833b));
-    carrot.rotation.x = Math.PI / 2;
-    carrot.position.set(0, 1.1, 0.31);
-    group.add(carrot);
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mat(0x252e35));
-      eye.position.set(side * 0.11, 1.2, 0.29);
-      group.add(eye);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), mat(0xeaa19a));
-      cheek.position.set(side * 0.19, 1.08, 0.25);
-      group.add(cheek);
-      const coal = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat(0x33414a));
-      coal.position.set(side * 0.07, 0.65, 0.37);
-      group.add(coal);
-    }
-    for (let i = 0; i < 5; i++) {
-      const smile = new THREE.Mesh(new THREE.SphereGeometry(0.027, 7, 6), mat(0x39434a));
-      const angle = Math.PI * (0.18 + i * 0.16);
-      smile.position.set(Math.cos(angle) * 0.12, 1.025 - Math.sin(angle) * 0.05, 0.29);
-      group.add(smile);
-    }
-  }
-  if (avatar === "gingerbread") {
-    body.scale.set(1.25, 0.9, 0.82);
-    hat.visible = false;
-    hatBase.visible = false;
-    pom.visible = false;
-    const icing = mat(0xf1e3c7);
-    for (const x of [-0.1, 0.1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), mat(0x3a302c));
-      eye.position.set(x, 1.18, 0.245);
-      group.add(eye);
-    }
-    const button = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), icing);
-    button.position.set(0, 0.62, 0.31);
-    group.add(button);
-  }
-  if (avatar === "santa") {
-    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 7), mat(0xf5f0e6));
-    beard.scale.set(1, 0.7, 0.65);
-    beard.position.set(0, 1.02, 0.19);
-    group.add(beard);
-  }
-  if (avatar === "elf") {
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 8), mat(palette.skin));
-      ear.position.set(side * 0.29, 1.15, 0);
-      ear.rotation.z = side * -Math.PI / 2;
-      group.add(ear);
-    }
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 80;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "rgba(21, 31, 43, .78)";
-    ctx.beginPath();
-    ctx.roundRect(12, 8, 296, 64, 24);
-    ctx.fill();
-    ctx.fillStyle = "#fff8e8";
-    ctx.font = "600 32px Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(name.slice(0, 18), 160, 42);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-  label.scale.set(0.95, 0.24, 1);
-  label.position.y = 2.12;
-  group.add(label);
-  group.userData.baseY = 0;
-  group.userData.phase = Math.random() * Math.PI * 2;
-  group.userData.walkParts = walkParts;
-  return group;
 }
 
 function buildStall(scene: THREE.Scene, x: number, z: number, title: string, color: number, index: number, onClick: (index: number) => void, hitTargets: THREE.Object3D[], facing = 0) {
@@ -564,6 +372,7 @@ export default function MarketScene({
     });
     const fountain = new THREE.Group();
     fountain.position.set(0, 0, 27);
+    fountain.scale.setScalar(.70);
     scene.add(fountain);
     const stone = mat(0xe8ddc4, .48);
     const water = new THREE.MeshStandardMaterial({color:0x57c9ce,metalness:.4,roughness:.16,emissive:0x146c89,emissiveIntensity:.7});
@@ -583,6 +392,21 @@ export default function MarketScene({
       }
     }
     const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.38,.65,3,20),stone);pedestal.position.y=1.5;fountain.add(pedestal);
+    // Small winter flower beds sit outside the fountain's stone rim.
+    const petal = new THREE.SphereGeometry(.095,8,6);
+    const bloomColors = [mat(0xe997be),mat(0xb88cda),mat(0xe4afd9),mat(0xf2bd79),mat(0x427655)];
+    for(let i=0;i<30;i++){
+      const angle=i*2.39996, radius=2.87+(i%4)*.11;
+      const x=Math.cos(angle)*radius, z=27+Math.sin(angle)*radius;
+      for(let j=0;j<7;j++){
+        const blossom=new THREE.Mesh(petal,bloomColors[j===6?3:j===5?4:i%3]);
+        const a=j*Math.PI*2/5;
+        const offset=j<5?.109:0;
+        blossom.position.set(x+Math.cos(a)*offset,j===5?.09:.21+(i%3)*.045,z+Math.sin(a)*offset);
+        blossom.scale.set(j===5?1.5:1,.6,1);
+        scene.add(blossom);
+      }
+    }
     const fountainLight=new THREE.PointLight(0x77e5ff,38,12,2);fountainLight.position.y=1;fountain.add(fountainLight);
     const animateFireworks = buildFireworks(scene, pixelRatio);
     const sleigh=new THREE.Group();
@@ -793,10 +617,11 @@ export default function MarketScene({
         actionStart = 0;
         local.position.y = 0;
       }
+      const beforeX=local.position.x, beforeZ=local.position.z;
       const length = Math.hypot(input.x, input.z);
       if (!activityRef.current && length > 0.05) {
-        local.position.x += (input.x / Math.max(1, length)) * 3.4 * dt;
-        local.position.z += (input.z / Math.max(1, length)) * 3.4 * dt;
+        local.position.x += (input.x / Math.max(1, length)) * 4 * dt;
+        local.position.z += (input.z / Math.max(1, length)) * 4 * dt;
         destination.copy(local.position);
         local.rotation.y = Math.atan2(input.x, input.z);
       } else if (!activityRef.current) {
@@ -804,7 +629,7 @@ export default function MarketScene({
         const dz = destination.z - local.position.z;
         if (Math.hypot(dx, dz) > 0.08) {
           const distance = Math.hypot(dx, dz);
-          const step = Math.min(distance, 2.8 * dt);
+          const step = Math.min(distance, 3.35 * dt);
           local.position.x += (dx / distance) * step;
           local.position.z += (dz / distance) * step;
           local.rotation.y = Math.atan2(dx, dz);
@@ -815,9 +640,7 @@ export default function MarketScene({
         local.position.z = THREE.MathUtils.clamp(local.position.z, -29, 31);
         local.position.y = skiTerrainHeight(local.position.x, local.position.z);
       }
-      const seated=activityRef.current==="rest";
-      (local.userData.seatedLegs as THREE.Mesh[]).forEach(leg=>leg.visible=seated);
-      (local.userData.walkParts as THREE.Object3D[]).forEach((part,index)=>{if(index%2){part.position.z=seated?.48:.08;part.position.y=seated?.14:.11;part.rotation.x=0;}else{part.rotation.x=seated?-.8:0;}});
+      poseAvatar(local,Math.hypot(local.position.x-beforeX,local.position.z-beforeZ),dt,activityRef.current);
       onPosition(local.position.x, local.position.y, local.position.z, local.rotation.y);
       if (now-lastZoneCheck>250) {
         lastZoneCheck=now;
@@ -849,18 +672,18 @@ export default function MarketScene({
         let group = actors.get(id);
         if (!group) {
           group = makeAvatar(peer.avatar, peer.name);
+          group.position.set(peer.x,peer.y??0,peer.z);
           scene.add(group);
           actors.set(id, group);
         }
+        const beforeX=group.position.x, beforeZ=group.position.z;
         group.position.x = THREE.MathUtils.damp(group.position.x, peer.x, 8, dt);
         group.position.y = THREE.MathUtils.damp(group.position.y, peer.y ?? 0, 8, dt);
         group.position.z = THREE.MathUtils.damp(group.position.z, peer.z, 8, dt);
         group.rotation.y = peer.facing;
         group.scale.setScalar(peer.pose==="wheel"?.51:1);
         (group.userData.skiBoards as THREE.Mesh[]).forEach(board=>board.visible=peer.pose==="ski");
-        const seated=peer.pose==="rest";
-        (group.userData.seatedLegs as THREE.Mesh[]).forEach(leg=>leg.visible=seated);
-        (group.userData.walkParts as THREE.Object3D[]).forEach((part,index)=>{if(index%2){part.position.z=seated?.48:.08;part.position.y=seated?.14:.11;}else part.rotation.x=seated?-.8:0;});
+        poseAvatar(group,Math.hypot(group.position.x-beforeX,group.position.z-beforeZ),dt,peer.pose);
       });
 
       actors.forEach((actor, id) => {
@@ -878,9 +701,9 @@ export default function MarketScene({
               dx=walkTarget.x-actor.position.x; dz=walkTarget.z-actor.position.z; distance=Math.hypot(dx,dz);
             }
             const walking=distance>.2 && now>(actor.userData.walkWaitUntil??0);
-            if(walking){const step=Math.min(distance,.62*dt);actor.position.x+=dx/distance*step;actor.position.z+=dz/distance*step;actor.rotation.y=Math.atan2(dx,dz);}
-            const stride=walking?Math.sin(now*.008+actor.userData.phase):0;
-            (actor.userData.walkParts as THREE.Object3D[] | undefined)?.forEach((part,index)=>{part.rotation.x=stride*(index%2?-.34:.34);});
+            const step=walking?Math.min(distance,1.17*dt):0;
+            if(step){actor.position.x+=dx/distance*step;actor.position.z+=dz/distance*step;actor.rotation.y=Math.atan2(dx,dz);}
+            poseAvatar(actor,step,dt);
           }
         }
       });
