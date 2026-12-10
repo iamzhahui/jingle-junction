@@ -514,7 +514,7 @@ export default function MarketExperience() {
   };
 
   return (
-    <main className="market-shell">
+    <main className="market-shell" data-riding={activity==="wheel" || undefined}>
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
       {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onCabin={onCabin} onBoard={onBoard} indoor={indoor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
@@ -558,7 +558,7 @@ export default function MarketExperience() {
       )}
       {activity === "rest" && <button className="stand-alone-action" onClick={()=>{activityRef.current=null;setActivity(null);}}>{language==="zh"?"起身继续逛":"Stand up"}</button>}
       {activity === "wheel" && (
-        <div className="nearby-action" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
+        <div className="nearby-action wheel-view-caption" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
       )}
       {joined && nearby && !activity && vendorIndex === null && !bagOpen && !dialogue && !cabin && !boardOpen && (
         nearby.kind === "cabin" ? (
