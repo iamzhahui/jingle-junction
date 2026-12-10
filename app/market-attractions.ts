@@ -376,15 +376,17 @@ export function buildSkiHill(scene: THREE.Scene) {
   }
 }
 
-const showAim = new THREE.Vector3(0,12.5,WHEEL_Z-2);
-const showDirection = new THREE.Vector3(.09,.045,1).normalize();
+const showAim = new THREE.Vector3(0,11.8,WHEEL_Z-2);
+const showDirection = new THREE.Vector3(.25,.045,1).normalize();
 const showRight = new THREE.Vector3(0,1,0).cross(showDirection).normalize();
 const showUp = showDirection.clone().cross(showRight);
 const showLanes = [-19,-10,0,10,19];
+const showSkyZ=-55;
+const showSkyX=(z:number)=>(z-showAim.z)*showDirection.x/showDirection.z;
 
 function fireworksStage(aspect: number) {
   const portrait = THREE.MathUtils.smoothstep(aspect,.42,1.15);
-  return { width:THREE.MathUtils.lerp(.43,1,portrait), radius:THREE.MathUtils.lerp(.79,1.22,portrait) };
+  return { width:THREE.MathUtils.lerp(.26,1,portrait), radius:THREE.MathUtils.lerp(.62,1.22,portrait) };
 }
 
 // Fit the wheel's base, gondolas and complete firework crowns within the ride viewport.
@@ -403,11 +405,17 @@ export function frameWheelShow(aspect: number, verticalFov: number) {
   for (const x of [-5.6,5.6]) for (const y of [0,10.3]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
     fit(x,y,z,.87,.73);
   }
-  for (const lane of showLanes) {
-    const radius=10.5*stage.radius;
-    for (const side of [-1,1]) {
-      fit(lane*stage.width+side*radius,side===1?24+radius:14,-55+radius,.91,.79);
-    }
+  // Fit the spherical burst envelope against the frustum planes. A crown cannot
+  // reach its maximum height, width and forward extent at the same point.
+  for (const [index,lane] of showLanes.entries()) {
+    const radius=11*stage.radius;
+    point.set(showSkyX(showSkyZ)+lane*stage.width,19.1+(index%3)*2.25,showSkyZ).sub(showAim);
+    const depth=point.dot(showDirection);
+    const horizontal=halfHeight*aspect*.92;
+    const vertical=halfHeight*.86;
+    distance=Math.max(distance,
+      depth+Math.abs(point.dot(showRight))/horizontal+radius*Math.hypot(1,1/horizontal),
+      depth+point.dot(showUp)/vertical+radius*Math.hypot(1,1/vertical));
   }
   return { eye:showAim.clone().addScaledVector(showDirection,distance), aim:showAim };
 }
@@ -443,7 +451,8 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
       const seed = (round * 7 + b * 13) % 67;
       if (stage) {
         const lane=(b+round*2)%showLanes.length;
-        origin.set(showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,-55-(seed%3)*2.2);
+        const z=showSkyZ-(seed%3)*2.2;
+        origin.set(showSkyX(z)+showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,z);
       } else {
         origin.set(Math.sin(seed * 1.73) * 23, 15.5 + (seed % 8) * 1.37, -52 - (seed % 4) * 3.6);
       }
