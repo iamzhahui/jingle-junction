@@ -274,3 +274,12 @@ button { cursor: pointer; }
   .vendor-dialogue-content { padding: 12px; }
   .vendor-dialogue-content .vendor-description { margin: 9px 0; }
 }
+
+.market-shell[data-riding="true"] .chat-toggle,
+.market-shell[data-riding="true"] .social-panel,
+.market-shell[data-riding="true"] .mobile-stick { display:none; }
+.market-shell .wheel-view-caption {
+  bottom:max(22px,env(safe-area-inset-bottom));
+  width:max-content;
+  max-width:calc(100% - 24px);
+}
