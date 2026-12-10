@@ -1,6 +1,7 @@
 "use client";
 
 import { Realtime } from "ably";
+import MarketEntrance from "./market-entrance";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
 const MarketScene = lazy(()=>import("./market-scene"));
@@ -9,13 +10,13 @@ const MarketCabin = lazy(()=>import("./market-cabins"));
 const MarketNoteBoard = lazy(()=>import("./market-note-board"));
 import { CABIN_COUNT, type WheelStatus } from "../lib/ferris-wheel";
 
-const avatarChoices: { id: AvatarId; title: string; subtitle: string; icon: string }[] = [
-  { id: "santa", title: "Santa", subtitle: "圣诞老人", icon: "🎅" },
-  { id: "elf", title: "Elf", subtitle: "圣诞精灵", icon: "🧝" },
-  { id: "reindeer", title: "Reindeer", subtitle: "驯鹿伙伴", icon: "🦌" },
-  { id: "snowman", title: "Snowman", subtitle: "雪人朋友", icon: "☃️" },
-  { id: "gingerbread", title: "Gingerbread", subtitle: "姜饼人", icon: "🍪" },
-  { id: "visitor", title: "Cozy visitor", subtitle: "冬日游客", icon: "🧣" },
+const avatarChoices: { id: AvatarId; title: string; subtitle: string }[] = [
+  { id: "santa", title: "Santa", subtitle: "圣诞老人" },
+  { id: "elf", title: "Elf", subtitle: "圣诞精灵" },
+  { id: "reindeer", title: "Reindeer", subtitle: "驯鹿伙伴" },
+  { id: "snowman", title: "Snowman", subtitle: "雪人朋友" },
+  { id: "gingerbread", title: "Gingerbread", subtitle: "姜饼人" },
+  { id: "visitor", title: "Visitor", subtitle: "冬日游客" },
 ];
 
 const vendors = [
@@ -60,8 +61,8 @@ const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", 
 const vendorEnglish = ["Hot Cocoa & Cider","Handmade Gifts","Gingerbread Bakery","Winter Knits","Christmas Ornaments","Pretzels & Roasts","Toy Workshop","Candy Apples","Winter Storybooks","Pine Candles","Snow Globes","Roasted Chestnuts"];
 const descriptionEnglish = ["Fresh cocoa, cinnamon cider, and toasted marshmallows warm a winter walk.","Carved animals, knitted toys, and thoughtful little gifts, wrapped by hand.","Gingerbread people, candy canes, and cinnamon rolls fresh from the oven.","Plaid scarves, knitted caps, and mittens with tiny stitched stars.","Glass baubles, wooden stars, and silver bells for a tree keepsake.","Golden pretzels, roasted nuts, and steaming soup from the cabin.","Wooden horses, wind-up trains, and handmade toys fill the counter.","Candy-coated apples glow beneath the lanterns.","Stories of snowy kingdoms and reindeer await by the fireplace.","Pine, orange peel, and vanilla candles scent the winter lane.","Shake the globe and watch a tiny winter town fill with snow.","Warm paper bags of roasted chestnuts, perfect for a stroll."];
 const translations = {
-  zh: { language:"EN", choose:"先挑个节日造型", intro:"选好角色和名字，就去圣诞树下逛一圈。", name:"给自己起个名字", enter:"进入集市", title:"圣诞树下的主广场", subtitle:"十二间小屋 · 冰场 · 冬夜音乐", move:"W A S D / 方向键移动 · 点击摊位逛逛", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 $5", slide:"滑下去 · 赚 $3", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", joinNote:"你的名字会显示给同房间的访客。请用昵称，不要填写个人联系方式。", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
-  en: { language:"中文", choose:"Choose a winter look", intro:"Pick a character and name, then wander beneath the tree.", name:"Choose your name", enter:"Enter the market", title:"The square beneath the tree", subtitle:"12 cabins · skating rink · winter music", move:"W A S D / arrows to move · click a stall to browse", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", joinNote:"Your name is visible to visitors in this room. Use a nickname, not contact details.", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
+  zh: { language:"EN", title:"圣诞树下的主广场", subtitle:"十二间小屋 · 冰场 · 冬夜音乐", move:"W A S D / 方向键移动 · 点击摊位逛逛", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 $5", slide:"滑下去 · 赚 $3", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
+  en: { language:"中文", title:"The square beneath the tree", subtitle:"12 cabins · skating rink · winter music", move:"W A S D / arrows to move · click a stall to browse", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
 };
 
 function safeNickname(value: string) {
@@ -91,7 +92,8 @@ export default function MarketExperience() {
   const cabinGuest = useRef<string | null>(null);
   const cinemaGuest = useRef<string | null>(null);
   const [avatar, setAvatar] = useState<AvatarId>("visitor");
-  const [language,setLanguage]=useState<"zh"|"en">("zh");
+  const [language,setLanguage]=useState<"zh"|"en">("en");
+  useEffect(() => { document.documentElement.lang = language === "zh" ? "zh-CN" : "en"; }, [language]);
   const t=translations[language];
   const [nickname, setNickname] = useState("Merry");
   const [guestName, setGuestName] = useState("");
@@ -103,7 +105,6 @@ export default function MarketExperience() {
   const [connection, setConnection] = useState<"idle" | "connecting" | "online" | "offline" | "full">("idle");
   const [onlineCount, setOnlineCount] = useState(0);
   const [narrow, setNarrow] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   const moveRef = useRef({ x: 0, z: 0 });
   const playerRef = useRef<PlayerState>({ id: "self", name: "", avatar: "visitor", x: 0.2, z: 3.3, facing: 0 });
   const playersRef = useRef<Map<string, PlayerState>>(new Map());
@@ -406,7 +407,7 @@ export default function MarketExperience() {
     if(Date.now()-(earnedAtRef.current[key]??0)<60000){showToast(language==="zh"?"这项活动休息一会儿，还可以去逛别处。":"Take a short break from this activity and explore elsewhere.");return;}
     earnedAtRef.current[key]=Date.now();
     setWallet((value)=>value+amount);
-    showToast(`完成活动，赚到了 $${amount}！`);
+    showToast(language==="zh"?`完成活动，赚到了 $${amount}！`:`Activity complete. You earned $${amount}!`);
   };
   const buy = (index:number) => {
     const shop=vendors[index];
@@ -609,23 +610,10 @@ export default function MarketExperience() {
       {boardOpen && cabinGuest.current && <Suspense fallback={null}>
         <MarketNoteBoard language={language} guest={cabinGuest.current} name={guestName} onClose={()=>setBoardOpen(false)} />
       </Suspense>}
-      {!joined && (
-        <div className="join-backdrop">
-          <section className="join-card" role="dialog" aria-modal="true" aria-labelledby="join-title">
-            <div className="join-top">
-              <div><button className="join-language" onClick={()=>setLanguage(language==="zh"?"en":"zh")}>{t.language}</button><div className="join-kicker">JINGLE JUNCTION · WINTER 2026</div><h1 id="join-title">{t.choose}</h1><p className="join-copy">{t.intro}</p></div>
-              <svg className="join-tree" viewBox="0 0 90 100" aria-hidden="true"><path d="M45 5 20 40h13L12 61h24L15 81h60L54 61h24L57 40h13L45 5Z" fill="#31584a"/><path d="M45 5 20 40h13L12 61h24L15 81h60L54 61h24L57 40h13L45 5Z" fill="none" stroke="#d8bd86" strokeWidth="1.5"/><path d="M38 81h14v14H38z" fill="#795339"/><path d="M45 11v67" stroke="#f1c66f" strokeWidth="2" strokeDasharray="2 7"/><circle cx="45" cy="5" r="4" fill="#f2c878"/></svg>
-            </div>
-            <div className="avatar-grid" role="radiogroup" aria-label={language==="zh"?"选择节日角色":"Choose a holiday character"}>
-              {avatarChoices.map((choice) => <button key={choice.id} type="button" role="radio" aria-checked={avatar === choice.id} className={`avatar-choice ${avatar === choice.id ? "selected" : ""}`} onClick={() => setAvatar(choice.id)}><span className="avatar-art">{choice.icon}</span><strong>{choice.title}</strong><small>{language==="zh"?choice.subtitle:({santa:"Santa Claus",elf:"Christmas elf",reindeer:"Reindeer pal",snowman:"Snow friend",gingerbread:"Gingerbread",visitor:"Winter guest"}[choice.id])}</small></button>)}
-            </div>
-            <label className="name-label" htmlFor="guest-name">{t.name}</label>
-            <div className="name-row"><input ref={inputRef} id="guest-name" className="name-input" maxLength={12} value={nickname} onChange={(event) => setNickname(safeNickname(event.target.value))} onKeyDown={(event) => { if (event.key === "Enter") enterMarket(); }} placeholder={language==="zh"?"比如：Merry、Noel、松果":"e.g. Merry, Noel, Pinecone"} autoComplete="nickname" /><button className="random-name" type="button" aria-label={language==="zh"?"随机生成名字":"Generate a name"} title={language==="zh"?"随机起名":"Random name"} onClick={() => setNickname(nicknames[Math.floor(Math.random() * nicknames.length)])}>✣</button></div>
-            <button className="enter-button" type="button" onClick={enterMarket}>{t.enter} <span>→</span></button>
-            <p className="join-foot">{t.joinNote}</p>
-          </section>
-        </div>
-      )}
+      {!joined && <MarketEntrance language={language} avatar={avatar} choices={avatarChoices} nickname={nickname}
+        onAvatar={setAvatar} onName={value=>setNickname(safeNickname(value))}
+        onLanguage={()=>setLanguage(value=>value==="zh"?"en":"zh")}
+        onRandomName={()=>setNickname(nicknames[Math.floor(Math.random()*nicknames.length)])} onEnter={enterMarket} />}
 
       {vendorIndex !== null && (
         <section className="dialogue-card game-dialogue vendor-game-dialogue" role="dialog" aria-modal="false">
