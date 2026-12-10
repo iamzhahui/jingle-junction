@@ -6,7 +6,7 @@ import { batchMarketScenery, makeMarketSnow } from "./market-rendering";
 import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
 import { CABINS, type CabinId } from "../lib/market-cabins";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
-import { buildChristmasTree, buildFerrisWheel, buildFireworks, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
+import { buildChristmasTree, buildFerrisWheel, buildFireworks, frameWheelShow, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
 
 export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
 export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree" | "board"; index?: number } | { kind: "cabin"; cabin: CabinId };
@@ -623,10 +623,12 @@ export default function MarketScene({
     renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("jj-zoom", onZoom);
 
+    let rideFrame=frameWheelShow(camera.aspect,camera.fov);
     const resize = () => {
       if (!mount) return;
       camera.aspect = mount.clientWidth / mount.clientHeight;
       camera.updateProjectionMatrix();
+      rideFrame=frameWheelShow(camera.aspect,camera.fov);
       renderer.setSize(mount.clientWidth, mount.clientHeight);
     };
     window.addEventListener("resize", resize);
@@ -890,14 +892,13 @@ export default function MarketScene({
         }
         mesh.instanceMatrix.needsUpdate=true;
       }
-      animateFireworks(dt, riding);
+      animateFireworks(dt, riding, camera.aspect);
       sleigh.position.x = -30 + (now * .0024) % 60;
       sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
 
       if (riding) {
-        // External panorama: keep the complete turning wheel below the fireworks.
-        cameraTarget.set(19, 14, -9);
-        target.set(0, 15, -43);
+        cameraTarget.copy(rideFrame.eye);
+        target.copy(rideFrame.aim);
       } else if (activityRef.current === "ski") {
         cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
         target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
@@ -914,7 +915,7 @@ export default function MarketScene({
           local.position.z + Math.cos(orbit.yaw) * orbit.distance,
         );
       }
-      const cameraBlend = 1 - Math.exp(-dt * 3.4);
+      const cameraBlend = 1 - Math.exp(-dt * (riding ? 7 : 3.4));
       camera.position.lerp(cameraTarget, cameraBlend);
       cameraAim.lerp(target, cameraBlend);
       camera.lookAt(cameraAim);

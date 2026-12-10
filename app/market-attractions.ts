@@ -376,6 +376,42 @@ export function buildSkiHill(scene: THREE.Scene) {
   }
 }
 
+const showAim = new THREE.Vector3(0,12.5,WHEEL_Z-2);
+const showDirection = new THREE.Vector3(.09,.045,1).normalize();
+const showRight = new THREE.Vector3(0,1,0).cross(showDirection).normalize();
+const showUp = showDirection.clone().cross(showRight);
+const showLanes = [-19,-10,0,10,19];
+
+function fireworksStage(aspect: number) {
+  const portrait = THREE.MathUtils.smoothstep(aspect,.42,1.15);
+  return { width:THREE.MathUtils.lerp(.43,1,portrait), radius:THREE.MathUtils.lerp(.79,1.22,portrait) };
+}
+
+// Fit the wheel's base, gondolas and complete firework crowns within the ride viewport.
+export function frameWheelShow(aspect: number, verticalFov: number) {
+  const stage=fireworksStage(aspect);
+  const point=new THREE.Vector3();
+  const halfHeight=Math.tan(THREE.MathUtils.degToRad(verticalFov*.5));
+  let distance=32;
+  const fit=(x:number,y:number,z:number, safeX:number,safeY:number)=>{
+    point.set(x,y,z).sub(showAim);
+    const depth=point.dot(showDirection);
+    distance=Math.max(distance,
+      depth+Math.abs(point.dot(showRight))/(halfHeight*aspect*safeX),
+      depth+Math.abs(point.dot(showUp))/(halfHeight*safeY));
+  };
+  for (const x of [-5.6,5.6]) for (const y of [0,10.3]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
+    fit(x,y,z,.87,.73);
+  }
+  for (const lane of showLanes) {
+    const radius=10.5*stage.radius;
+    for (const side of [-1,1]) {
+      fit(lane*stage.width+side*radius,side===1?24+radius:14,-55+radius,.91,.79);
+    }
+  }
+  return { eye:showAim.clone().addScaledVector(showDirection,distance), aim:showAim };
+}
+
 export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
   const patterns = [0xffd777, 0xf6a2d4, 0x81d8ff, 0xffead5, 0xd0b4ff, 0xff816f].map((hex) => new THREE.Color(hex));
   const bursts = 12, sparks = 88, trail = 5, rocket = 12;
@@ -395,15 +431,22 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
   });
   const cycle = 5.8;
   let showTime = 0;
-  return (dt: number, finale: boolean) => {
-    showTime += dt * (finale ? 1.27 : 1);
+  const fireworkScale=(index:number)=>1+(index%7)*.027;
+  return (dt: number, finale: boolean, aspect: number) => {
+    showTime += dt * (finale ? 1.36 : 1);
+    const stage=finale?fireworksStage(aspect):null;
     let brightest = 0;
     for (let b = 0; b < bursts; b++) {
       const seconds = showTime + b * .48;
       const age = seconds % cycle;
       const round = Math.floor(seconds / cycle);
       const seed = (round * 7 + b * 13) % 67;
-      origin.set(Math.sin(seed * 1.73) * 23, 15.5 + (seed % 8) * 1.37, -52 - (seed % 4) * 3.6);
+      if (stage) {
+        const lane=(b+round*2)%showLanes.length;
+        origin.set(showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,-55-(seed%3)*2.2);
+      } else {
+        origin.set(Math.sin(seed * 1.73) * 23, 15.5 + (seed % 8) * 1.37, -52 - (seed % 4) * 3.6);
+      }
       const color = patterns[(seed + b) % patterns.length];
       const launch = .74;
       const burstAge = age - launch;
@@ -429,8 +472,8 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
       }
       for (let k = 0; k < sparks; k++) {
         const direction = polar[k];
-        const speed = 4.8 + (k % 11) * .43 + (seed % 4) * .46;
-        const shape = b % 3 === 0 && k < 35 ? 1.36 : 1;
+        const speed = (4.8 + (k % 11) * .43 + (seed % 4) * .46) * (stage?.radius??1);
+        const shape = stage ? fireworkScale(k) : b % 3 === 0 && k < 35 ? 1.36 : 1;
         for (let j = 0; j < trail; j++) {
           const index = first + rocket + k * trail + j;
           const t = burstAge - j * .036;
@@ -439,9 +482,9 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
             const travel = speed * (1 - Math.exp(-1.32 * t)) * shape;
             position.setXYZ(index, origin.x + direction.x * travel, origin.y + direction.y * travel - 1.22 * t * t, origin.z + direction.z * travel);
             tint.setXYZ(index, color.r, color.g, color.b);
-            size.setX(index, (j ? 310 : 670) + (k % 5) * 29);
+            size.setX(index, ((j ? 310 : 670) + (k % 5) * 29)*(stage?1.36:1));
           }
-          strength.setX(index, visible ? Math.pow(1 - t / 2.18, 1.14) * (1 - j * .178) * (.79 + .21 * Math.cos(t * 27 + k)) : 0);
+          strength.setX(index, visible ? Math.pow(1 - t / 2.18, 1.14) * (1 - j * .178) * (.79 + .21 * Math.cos(t * 27 + k))*(stage?1.24:1) : 0);
         }
       }
     }
