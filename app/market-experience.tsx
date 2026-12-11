@@ -1,6 +1,6 @@
 "use client";
 
-import { Realtime } from "ably";
+import { MARKET_SPAWN } from "./market-landmarks";import { Realtime } from "ably";
 import MarketEntrance from "./market-entrance";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
@@ -108,7 +108,7 @@ export default function MarketExperience() {
   const moveRef = useRef({ x: 0, z: 0 });
   const playerRef = useRef<PlayerState>({ id: "self", name: "", avatar: "visitor", x: 0.2, z: 3.3, facing: 0 });
   const playersRef = useRef<Map<string, PlayerState>>(new Map());
-  const positionRef = useRef({ x: 0.2, y: 0, z: 21, facing: 0 });
+  const positionRef = useRef({ ...MARKET_SPAWN, y: 0, facing: 0 });
   const audioRef = useRef<HTMLAudioElement>(null);
   const [trackIndex, setTrackIndex] = useState(0);
   const [wallet, setWallet] = useState(50);

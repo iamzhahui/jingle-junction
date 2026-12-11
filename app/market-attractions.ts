@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { gabledRoof, villageBox, winterGarland } from "./market-village";
 import { CABIN_COUNT } from "../lib/ferris-wheel";
 
 const TAU = Math.PI * 2;
@@ -68,6 +69,24 @@ function drawGlows(parent: THREE.Object3D, positions: THREE.Vector3[], size: num
   parent.add(new THREE.Points(geometry, glowMaterial(pixelRatio)));
 }
 
+export function buildVillageLightHalos(scene: THREE.Scene, pixelRatio: number) {
+  const lights:{ point:THREE.Vector3; tint:THREE.Color; size:number }[]=[];
+  scene.updateMatrixWorld(true);
+  scene.traverse(object=>{
+    const size=object.userData.villageLight as number|undefined;
+    if(!size||!(object instanceof THREE.Mesh)||!(object.material instanceof THREE.MeshBasicMaterial)) return;
+    lights.push({point:object.getWorldPosition(new THREE.Vector3()),tint:object.material.color,size});
+  });
+  const geometry=glowGeometry(lights.length);
+  lights.forEach(({point,tint,size},i)=>{
+    geometry.attributes.position.setXYZ(i,point.x,point.y,point.z);
+    geometry.attributes.tint.setXYZ(i,1,Math.max(.52,tint.g+.15),Math.max(.17,tint.b*1.4));
+    geometry.attributes.strength.setX(i,.67);
+    geometry.attributes.size.setX(i,size);
+  });
+  scene.add(new THREE.Points(geometry,glowMaterial(pixelRatio)));
+}
+
 function lightTube(parent: THREE.Object3D, points: THREE.Vector3[], radius: number, segments: number, material: THREE.Material) {
   return placed(parent, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 6, false), material, 0, 0, 0);
 }
@@ -76,6 +95,7 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
   const brass = brassMaterial();
   const warmLight = warmMaterial();
   const tree = new THREE.Group();
+  tree.scale.setScalar(1.17);
   scene.add(tree);
   const foliageHeight = 7.65;
   const base = .58;
@@ -89,7 +109,7 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
   for (let i = 0; i < foliage.attributes.position.count; i++) {
     const t = (foliage.attributes.position.getY(i) - base) / foliageHeight;
     const grain = Math.sin(i * 2.39) * .014;
-    pine.setHSL(.41 + grain, .48, .18 + .039 * Math.cos(t * TAU * 11) + grain);
+    pine.setHSL(.397 + grain, .62, .137 + .036 * Math.cos(t * TAU * 11) + grain);
     colors.push(pine.r, pine.g, pine.b);
   }
   foliage.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
@@ -114,7 +134,7 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
   for (let i = 0; i < ornaments.count; i++) {
     const t = .047 + .9 * i / ornaments.count;
     const angle = t * TAU * 4.9 + (i % 5 === 0 ? -.52 : .31);
-    const size = (.062 + (.097 * (i % 7 === 0 ? 1 : .3))) * (1 - t * .63);
+    const size = (.071 + (.147 * (i % 7 === 0 ? 1 : .3))) * (1 - t * .63);
     dummy.position.copy(onTree(t, angle, size * .64));
     dummy.scale.setScalar(size);
     dummy.updateMatrix();
@@ -122,6 +142,28 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
     ornaments.setColorAt(i, new THREE.Color(ornamentColors[i % ornamentColors.length]));
   }
   tree.add(ornaments);
+
+  const bowMaterial = new THREE.MeshStandardMaterial({color:0xf4b964,metalness:.16,roughness:.5});
+  const bowLoop = new THREE.SphereGeometry(1,12,8);
+  const bowRibbon = new THREE.BoxGeometry(.15,.46,.035);
+  for (let i=0;i<18;i++) {
+    const t=.11+(i%6)*.127;
+    const angle=i*2.399963;
+    const point=onTree(t,angle,.16);
+    const bow=new THREE.Group();
+    bow.position.copy(point);
+    bow.rotation.y=Math.PI/2-angle;
+    bow.scale.setScalar(1.13-t*.57);
+    tree.add(bow);
+    const knot=placed(bow,bowLoop,bowMaterial,0,0,.047);
+    knot.scale.set(.093,.085,.086);
+    for(const side of [-1,1]){
+      const loop=placed(bow,bowLoop,bowMaterial,side*.2,.054,0);
+      loop.scale.set(.237,.117,.062);
+      loop.rotation.z=side*.31;
+      placed(bow,bowRibbon,bowMaterial,side*.11,-.204,.018).rotation.z=side*.32;
+    }
+  }
 
   const glows = Array.from({ length: 1550 }, (_, i) => onTree(.028 + .954 * i / 1550, i * 2.399963, .04));
   for (let i = 0; i < 142; i++) glows.push(garland(.04 + .92 * i / 141, 0));
@@ -194,8 +236,8 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
 
 export const WHEEL_Z = -32;
 export const WHEEL_BOARD_Z = -27.3;
-const WHEEL_HUB = 5.55;
-const WHEEL_RADIUS = 4.25;
+const WHEEL_HUB = 7.17;
+const WHEEL_RADIUS = 5.68;
 
 export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const brass = brassMaterial();
@@ -212,11 +254,11 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
     parent.add(mesh);
   };
-  placed(wheel, new THREE.BoxGeometry(11, .24, 5.2), platform, 0, .10, .55);
+  placed(wheel, new THREE.BoxGeometry(13, .24, 5.2), platform, 0, .10, .55);
   placed(wheel, new THREE.BoxGeometry(3.2, .16, 2), steel, 0, .07, 3.65);
   for (const side of [-1, 1]) {
     for (const depth of [-1.15, 1.15]) {
-      beam(wheel, new THREE.Vector3(side * 3.45, .21, depth), new THREE.Vector3(0, WHEEL_HUB, depth), .16, steel);
+      beam(wheel, new THREE.Vector3(side * 4.48, .21, depth), new THREE.Vector3(0, WHEEL_HUB, depth), .16, steel);
     }
   }
   placed(wheel, new THREE.CylinderGeometry(.54, .54, 2.7, 20), steel, 0, WHEEL_HUB, 0).rotation.x = Math.PI / 2;
@@ -228,7 +270,7 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const spoke=new THREE.Object3D();
   for (const depth of [-.46, .46]) {
     placed(rotor, new THREE.TorusGeometry(WHEEL_RADIUS, .098, 10, 120), steel, 0, 0, depth);
-    placed(rotor, new THREE.TorusGeometry(WHEEL_RADIUS, .027, 7, 120), warmLight, 0, 0, depth + .095);
+    placed(rotor, new THREE.TorusGeometry(WHEEL_RADIUS, .043, 7, 120), warmLight, 0, 0, depth + .145);
     for (let i = 0; i < 100; i++) {
       const a = TAU * i / 100;
       rimGlows.push(new THREE.Vector3(Math.sin(a) * WHEEL_RADIUS, -Math.cos(a) * WHEEL_RADIUS, depth + .105));
@@ -244,7 +286,14 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const spokeGeometry=mergeGeometries(spokes);
   if(spokeGeometry)placed(rotor,spokeGeometry,steel,0,0,0);
   spokes.forEach(geometry=>geometry.dispose());
-  drawGlows(rotor, rimGlows, 240, pixelRatio);
+  for(let i=0;i<15;i++){
+    const angle=TAU*i/15;
+    for(let j=1;j<12;j++){
+      const r=.8+j*(WHEEL_RADIUS-.89)/12;
+      rimGlows.push(new THREE.Vector3(Math.sin(angle)*r,-Math.cos(angle)*r,.563));
+    }
+  }
+  drawGlows(rotor, rimGlows, 535, pixelRatio);
   placed(rotor, new THREE.TorusGeometry(.58, .044, 8, 32), warmLight, 0, 0, 1.38);
   const cabinWidth = 1.04;
   const structureParts=[
@@ -255,7 +304,7 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const structure=mergeGeometries(structureParts)!;
   const columns=mergeGeometries(columnParts)!;
   [...structureParts,...columnParts].forEach(geometry=>geometry.dispose());
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9dd6ec, transparent: true, opacity: .28, depthWrite: false });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xffbe72, emissive:0xd75c21,emissiveIntensity:.53,transparent: true, opacity: .43, depthWrite: false });
   const lampColors=[new THREE.Color(0xffe0a0),new THREE.Color(0xff603a)];
   const parts: [THREE.BufferGeometry,THREE.Material][] = [
     [structure,steel],
@@ -319,7 +368,7 @@ export function skiCenter(z: number) {
 export function skiHeight(z: number) {
   const t = THREE.MathUtils.clamp((z - SKI_START_Z) / (SKI_END_Z - SKI_START_Z), 0, 1);
   const landing = Math.min(t / .93, 1);
-  return 10.4 * (1 - THREE.MathUtils.smoothstep(landing, 0, 1)) + .035 * (1 - t);
+  return 13.1 * (1 - THREE.MathUtils.smoothstep(landing, 0, 1)) + .035 * (1 - t);
 }
 
 const SKI_TERRAIN_START = -22;
@@ -330,7 +379,8 @@ export function skiTerrainHeight(x: number, z: number) {
   const side = 1 - THREE.MathUtils.smoothstep(Math.abs(offset), 2.25, 11.5);
   const north = THREE.MathUtils.smoothstep(z, SKI_TERRAIN_START, SKI_START_Z - 1);
   const south = 1 - THREE.MathUtils.smoothstep(z, SKI_END_Z, SKI_TERRAIN_END);
-  const ridge = Math.sin(z * .64 + offset * .44) * .55 * THREE.MathUtils.smoothstep(Math.abs(offset), 2.25, 6);
+  const shoulder = THREE.MathUtils.smoothstep(Math.abs(offset), 2.25, 6);
+  const ridge = (1.43 * Math.sin(z * .32 + offset * .58) + .61 * Math.cos(z * .72 - offset * .31)) * shoulder;
   return Math.max(0, (skiHeight(z) + ridge) * side * north * south);
 }
 
@@ -338,7 +388,8 @@ export function buildSkiHill(scene: THREE.Scene) {
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
   const rows = 86, columns = 46;
   const powder = new THREE.Color(0xe5f2fa);
-  const track = new THREE.Color(0xbfdce9);
+  const track = new THREE.Color(0xb4d9ec);
+  const ridgeShadow = new THREE.Color(0x8ba7c9);
   const shaded = new THREE.Color();
   for (let row = 0; row <= rows; row++) {
     const z = THREE.MathUtils.lerp(SKI_TERRAIN_START, SKI_TERRAIN_END, row / rows);
@@ -347,7 +398,9 @@ export function buildSkiHill(scene: THREE.Scene) {
       const x = skiCenter(z) + offset;
       vertices.push(x, skiTerrainHeight(x, z) - .012, z);
       shaded.copy(powder).lerp(track, (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1.8, 2.35)) * .8);
-      shaded.multiplyScalar(.94 + Math.cos(z * 1.1 + offset * 2.1) * .035);
+      const shoulder = THREE.MathUtils.smoothstep(Math.abs(offset), 2.7, 8);
+      shaded.lerp(ridgeShadow,shoulder * (.13 + Math.max(0,Math.sin(z * .36 + offset * 1.24))*.28));
+      shaded.multiplyScalar(.94 + Math.cos(z * .42 + offset * 4.1) * .035);
       colors.push(shaded.r, shaded.g, shaded.b);
       if (column < columns && row < rows) {
         const index = row * (columns + 1) + column;
@@ -362,6 +415,24 @@ export function buildSkiHill(scene: THREE.Scene) {
   geometry.computeVertexNormals();
   const hill = placed(scene, geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), 0, 0, 0);
   hill.receiveShadow = true;
+
+  const lodge = new THREE.Group();
+  const summitZ = SKI_START_Z - 3.1;
+  lodge.position.set(skiCenter(summitZ),skiTerrainHeight(skiCenter(summitZ),summitZ),summitZ);
+  const lodgeWall = new THREE.MeshStandardMaterial({color:0x794b35, roughness:.86});
+  const lodgeTrim = new THREE.MeshStandardMaterial({color:0x462a25, roughness:.9});
+  const windowLight = warmMaterial();
+  villageBox(lodge,lodgeWall,3.36,1.77,2.28,0,.89,0);
+  villageBox(lodge,lodgeTrim,3.57,.16,2.45,0,.08,0);
+  gabledRoof(lodge,3.75,2.76,1.82,.91,0x712f36);
+  winterGarland(lodge,3.20,1.76,1.41);
+  villageBox(lodge,lodgeTrim,.69,1.22,.1,0,.71,1.19);
+  for (const x of [-1.06,1.06]) {
+    villageBox(lodge,lodgeTrim,.67,.66,.11,x,1.06,1.19);
+    villageBox(lodge,windowLight,.54,.53,.08,x,1.06,1.262);
+    villageBox(lodge,lodgeTrim,.042,.54,.09,x,1.06,1.31);
+  }
+  scene.add(lodge);
 
   for (const side of [-1, 1]) {
     const pole = new THREE.CylinderGeometry(.035, .049, .92, 8);
@@ -402,7 +473,7 @@ export function frameWheelShow(aspect: number, verticalFov: number) {
       depth+Math.abs(point.dot(showRight))/(halfHeight*aspect*safeX),
       depth+Math.abs(point.dot(showUp))/(halfHeight*safeY));
   };
-  for (const x of [-5.6,5.6]) for (const y of [0,10.3]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
+  for (const x of [-6.65,6.65]) for (const y of [0,WHEEL_HUB+WHEEL_RADIUS+.45]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
     fit(x,y,z,.87,.73);
   }
   // Fit the spherical burst envelope against the frustum planes. A crown cannot
@@ -438,7 +509,7 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
     return new THREE.Vector3(Math.cos(i * 2.399963) * radius, y, Math.sin(i * 2.399963) * radius);
   });
   const cycle = 5.8;
-  let showTime = 0;
+  let showTime = 1.38;
   const fireworkScale=(index:number)=>1+(index%7)*.027;
   return (dt: number, finale: boolean, aspect: number) => {
     showTime += dt * (finale ? 1.36 : 1);
@@ -454,7 +525,7 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
         const z=showSkyZ-(seed%3)*2.2;
         origin.set(showSkyX(z)+showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,z);
       } else {
-        origin.set(Math.sin(seed * 1.73) * 23, 15.5 + (seed % 8) * 1.37, -52 - (seed % 4) * 3.6);
+        origin.set(Math.sin(seed * 1.73) * 25, 22 + (seed % 8) * 1.49, -42 - (seed % 4) * 1.8);
       }
       const color = patterns[(seed + b) % patterns.length];
       const launch = .74;
