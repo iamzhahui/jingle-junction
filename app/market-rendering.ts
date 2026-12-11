@@ -11,13 +11,13 @@ export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Obj
     if (object instanceof THREE.Mesh && !(object instanceof THREE.InstancedMesh) && !Array.isArray(object.material)) {
       const material = object.material;
       if ((material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial)
-        && !material.map && !material.transparent && material.depthWrite && material.opacity===1) {
+        && !material.transparent && material.depthWrite && material.opacity===1) {
         center.setFromMatrixPosition(object.matrixWorld);
         const standard=material instanceof THREE.MeshStandardMaterial ? material : null;
         const key=JSON.stringify([
           // Cull in coarse patches instead of drawing the whole market when a patch is off-screen.
           Math.floor((center.x+9)/18),Math.floor((center.z+9)/18),
-          material.type,material.color.getHex(),material.vertexColors,material.side,material.toneMapped,
+          material.type,material.color.getHex(),material.vertexColors,material.side,material.toneMapped,material.map?.uuid,
           standard?.roughness,standard?.metalness,standard?.emissive.getHex(),standard?.emissiveIntensity,
           object.castShadow,object.receiveShadow,
           Boolean(object.geometry.index),Object.keys(object.geometry.attributes).sort(),
@@ -65,7 +65,7 @@ export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Obj
 }
 
 export function makeMarketSnow(mobile: boolean) {
-  const count=mobile?680:1180;
+  const count=mobile?775:1460;
   const positions=new Float32Array(count*3), motion=new Float32Array(count*3);
   for(let i=0;i<count;i++){
     const n=i*3;
@@ -95,7 +95,7 @@ export function makeMarketSnow(mobile: boolean) {
   }
   const map=new THREE.CanvasTexture(canvas);
   const material=new THREE.PointsMaterial({
-    color:0xfffaf2,size:mobile?.24:.25,map,transparent:true,opacity:.94,depthWrite:false,sizeAttenuation:true,
+    color:0xfffaf2,size:mobile?.27:.32,map,transparent:true,opacity:.94,depthWrite:false,sizeAttenuation:true,
   });
   const elapsed={value:0};
   material.onBeforeCompile=shader=>{
