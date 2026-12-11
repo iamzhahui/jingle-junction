@@ -94,7 +94,11 @@ function visitor(parent: THREE.Object3D, x: number, y: number, z: number, color:
 
 function restaurantBay(parent: THREE.Group, timber: Material, front: number) {
   const brass=paint(0xbc792f,.42), iron=paint(0x4d291b), red=paint(0xa62730), light=glow(0xffbc60);
-  const cream=paint(0xdfae72);
+  const cream=paint(0xf5d29d);
+  const glass=new THREE.MeshPhysicalMaterial({
+    color:0xffebd9,metalness:.05,roughness:.13,transparent:true,opacity:.095,depthWrite:false,clearcoat:1,clearcoatRoughness:.14,
+  });
+  const reflectedLight=new THREE.MeshBasicMaterial({color:0xffca88,transparent:true,opacity:.14,depthWrite:false});
   for(const side of [-1,1]){
     const x=side*2.33, z=front+.2;
     const bay=new THREE.Group();
@@ -104,11 +108,16 @@ function restaurantBay(parent: THREE.Group, timber: Material, front: number) {
     villageBox(bay,timber,3.15,.17,1.28,0,.23,.54);
     villageBox(bay,timber,3.15,.19,1.28,0,2.62,.54);
     for(const xEdge of [-1.52,1.52]) {
-      villageBox(bay,iron,.15,2.43,1.28,xEdge,1.4,.53);
+      villageBox(bay,iron,.10,2.43,.13,xEdge,1.4,1.19);
+      villageBox(bay,glass,.045,2.32,1.14,xEdge,1.4,.61);
       facadeLamp(parent,x+xEdge,2.02,z+1.2,.67);
     }
     for(const divider of [-1.43,-.48,.48,1.43]) villageBox(bay,timber,.085,2.42,.085,divider,1.41,1.21);
-    villageBox(bay,timber,3,.076,.082,0,1.83,1.22);
+    villageBox(bay,glass,2.95,2.08,.018,0,1.47,1.262).renderOrder=1;
+    for(const x of [-1.25,-.37,.52,1.37]){
+      villageBox(bay,reflectedLight,.016,1.66,.018,x,1.55,1.276).rotation.z=-.16;
+    }
+    villageBox(bay,timber,3,.065,.082,0,1.83,1.22);
     villageBox(bay,timber,3.13,.09,.075,0,.50,1.23);
     for(const tableX of [-.73,.73]){
       villageBox(bay,red,.65,.088,.52,tableX,.78,.64);
@@ -116,11 +125,21 @@ function restaurantBay(parent: THREE.Group, timber: Material, front: number) {
       for(const personSide of [-1,1]) {
         visitor(bay,tableX+personSide*.39,.23,.56,personSide>0?0x234642:0xa32e30,true,personSide*(-Math.PI/2),.69);
       }
+      visitor(bay,tableX-.14,.16,.23,tableX<0?0x775260:0x945126,true,.16,.60);
+      for(const x of [tableX-.40,tableX+.40]){
+        villageBox(bay,red,.34,.075,.34,x,.39,.53);
+        villageBox(bay,iron,.061,.38,.09,x,.20,.53);
+      }
       villagePart(bay,new THREE.CylinderGeometry(.085,.075,.031,10),cream,tableX-.14,.839,.62);
+      villagePart(bay,new THREE.CylinderGeometry(.085,.075,.031,10),cream,tableX+.14,.839,.62);
+      villagePart(bay,new THREE.SphereGeometry(.049,8,6),paint(0xb46a38),tableX-.14,.868,.62);
       villagePart(bay,new THREE.CylinderGeometry(.025,.025,.10,8),light,tableX+.12,.894,.64);
       villagePart(bay,new THREE.CylinderGeometry(.16,.22,.22,12),light,tableX,2.17,.66);
       villagePart(bay,new THREE.CylinderGeometry(.014,.018,.39,6),brass,tableX,2.45,.66);
     }
+    const windowLight=new THREE.PointLight(0xffae62,14,4.3,2);
+    windowLight.position.set(0,1.65,.88);
+    bay.add(windowLight);
     winterGarland(bay,3.08,2.5,1.285);
   }
   const upper=new THREE.Group();

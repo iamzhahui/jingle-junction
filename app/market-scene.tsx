@@ -296,13 +296,13 @@ export default function MarketScene({
     renderer.shadowMap.needsUpdate=true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.43;
+    renderer.toneMappingExposure = 1.57;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xc0ccff,0x9d6042,.99));
+    scene.add(new THREE.HemisphereLight(0xe0d7f4,0xb97b53,1.23));
     const moon = new THREE.DirectionalLight(0xc3c9ff,1.27);
-    const fill = new THREE.DirectionalLight(0xffbd7d,1.62);
+    const fill = new THREE.DirectionalLight(0xffbf80,2.03);
     fill.position.set(9,7,26);
     scene.add(fill);
     moon.position.set(-8, 18, 12);
@@ -333,7 +333,7 @@ export default function MarketScene({
     buildMarketFences(scene);
     buildMarketFestoon(scene);
     const gate = buildMarketGate(scene);
-    addDoorSign(gate,"JINGLE JUNCTION","#57252a",4.97,.27,3.86);
+    addDoorSign(gate,"JINGLE JUNCTION","#711f24",5.01,.78,4.45);
 
     const pixelRatio = renderer.getPixelRatio();
     buildChristmasTree(scene, pixelRatio);
@@ -476,42 +476,60 @@ export default function MarketScene({
         addSnowmanPart(new THREE.SphereGeometry(.067,8,5),light,x,y+.085,z);
       }
     }
-    const bluePost=mat(0x345c78);
-    const stepWood=mat(0x86573c);
-    for (const t of [.23,.45,.66,.84]) {
-      const {x,y,z}=slidePath.getPointAt(t);
-      for(const side of [-1,1]) addSnowmanPart(new THREE.CylinderGeometry(.12,.16,y,9),bluePost,x+side*.79,y/2,z);
-    }
-    // A separate timber staircase wraps around the left of the sculpture.
-    for(let i=0;i<17;i++){
-      const t=i/16;
-      const x=-3.6+t*.55, z=7.1-t*5.1, y=.10+t*3.72;
-      villageBox(snowmanSlide,stepWood,1.36,.18,.41,x,y,z);
-      villageBox(snowmanSlide,snowmanSnow,1.24,.064,.37,x,y+.115,z);
-      for(const side of [-1,1]){
-        villageBox(snowmanSlide,stepWood,.095,i%4===0?y+.85:.73,.11,x+side*.64,i%4===0?(y+.85)*.5:y+.39,z);
-        const rail=villageBox(snowmanSlide,stepWood,.11,.105,.46,x+side*.64,y+.79,z);
-        rail.rotation.x=.61;
+    const stepWood=mat(0x9a5730), stairRail=mat(0x673719);
+    const stairs=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-3.8,.12,8),new THREE.Vector3(-5.6,.98,6.45),
+      new THREE.Vector3(-5.15,2.13,3.91),new THREE.Vector3(-3.72,3.18,2.55),
+      new THREE.Vector3(-2.33,3.94,2.20),
+    ]);
+    const stairDirection=new THREE.Vector3();
+    const railPoints=[[],[]] as [THREE.Vector3[],THREE.Vector3[]];
+    for(let i=0;i<=24;i++){
+      const t=i/24,p=stairs.getPointAt(t);
+      stairs.getTangentAt(t,stairDirection);
+      const yaw=Math.atan2(stairDirection.x,stairDirection.z);
+      villageBox(snowmanSlide,stepWood,1.59,.16,.49,p.x,p.y-.09,p.z).rotation.y=yaw;
+      villageBox(snowmanSlide,snowmanSnow,1.42,.044,.43,p.x,p.y+.011,p.z).rotation.y=yaw;
+      for(const [index,side] of [-1,1].entries()){
+        const x=p.x+Math.cos(yaw)*side*.74,z=p.z-Math.sin(yaw)*side*.74;
+        railPoints[index].push(new THREE.Vector3(x,p.y+.85,z));
+        if(i%3===0)villageBox(snowmanSlide,stairRail,.102,p.y+.85,.105,x,(p.y+.85)*.5,z);
+        if(index===0&&i%6===0)facadeLamp(snowmanSlide,x,p.y+1.05,z,.67);
       }
     }
+    for(const points of railPoints) addSnowmanPart(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),40,.067,7,false),stairRail,0,0,0);
     villageBox(snowmanSlide,stepWood,3.49,.28,1.58,-1.67,3.77,2.09);
     villageBox(snowmanSlide,snowmanSnow,3.25,.082,1.4,-1.67,3.95,2.09);
     const entranceFrame=addSnowmanPart(new THREE.TorusGeometry(.96,.18,10,28),ice,0,4.18,2.20);
     entranceFrame.scale.y=.73;
     const opening=addSnowmanPart(new THREE.CircleGeometry(.87,30),new THREE.MeshBasicMaterial({color:0x243c56}),0,4.18,2.214);
     opening.scale.y=.69;
-    for(const t of [0,.48,.95]){
-      facadeLamp(snowmanSlide,-4.25+t*.55,.95+t*3.72,7.1-t*5.1,.80);
+    // A single sculpted ice bank carries the chute down to the snow.
+    const bankVertices:number[]=[],bankColors:number[]=[],bankIndices:number[]=[];
+    const deepIce=new THREE.Color(0x477fac), edgeIce=new THREE.Color(0xb3eaff), iceColor=new THREE.Color();
+    for(const [side,edge] of edgeCurves.entries()){
+      const base=bankVertices.length/3;
+      for(let row=0;row<edge.length;row++){
+        const p=edge[row], tangent=slidePoints.tangents[row], direction=side===0?-1:1;
+        for(let tier=0;tier<5;tier++){
+          const t=tier/4,out=direction*(1-t)*(.60+.14*Math.sin(row*.63+t));
+          const x=p.x+tangent.z*out,z=p.z-tangent.x*out;
+          bankVertices.push(x,Math.max(.022,(p.y-.13)*t),z);
+          iceColor.copy(deepIce).lerp(edgeIce,.13+.65*t+.095*Math.sin(row*1.52+t*4));
+          bankColors.push(iceColor.r,iceColor.g,iceColor.b);
+          if(tier<4&&row<edge.length-1){
+            const i=base+row*5+tier;
+            bankIndices.push(i,i+5,i+1,i+1,i+5,i+6);
+          }
+        }
+      }
     }
-    // Supported ice ledges wrap the first turn of the slide, leaving the chute open.
-    const icicle=new THREE.MeshStandardMaterial({color:0x699ad8,roughness:.33,emissive:0x15396d,emissiveIntensity:.38});
-    for(let i=0;i<20;i++){
-      const side=i%2===0?1:-1,t=.25+Math.floor(i/2)*.057;
-      const p=slidePath.getPointAt(t);
-      const h=Math.max(.27,p.y-.27);
-      const icePillar=addSnowmanPart(new THREE.CylinderGeometry(.23+i%3*.05,.46+i%4*.042,h,7),icicle,p.x+side*(1.30+i%3*.10),h/2,p.z+.04);
-      icePillar.rotation.y=i*.6;
-    }
+    const bank=new THREE.BufferGeometry();
+    bank.setAttribute("position",new THREE.Float32BufferAttribute(bankVertices,3));
+    bank.setAttribute("color",new THREE.Float32BufferAttribute(bankColors,3));
+    bank.setIndex(bankIndices);
+    bank.computeVertexNormals();
+    addSnowmanPart(bank,new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.28,clearcoat:.8,side:THREE.DoubleSide,emissive:0x11314f,emissiveIntensity:.32}),0,0,0);
     const knitPurl=mat(0xe3b0a1);
     const scarfTail=villageBox(snowmanSlide,scarf,.49,1.25,.115,-1.37,4.02,1.84);
     scarfTail.rotation.z=-.29;
@@ -521,6 +539,23 @@ export default function MarketScene({
     }
     const slideLanding = snowmanSlide.localToWorld(slidePath.getPointAt(1));
     const slideHeading=new THREE.Vector3();
+    const makeSnowTube=(color:number)=>{
+      const tube=new THREE.Group(), rubber=mat(color,.42), grip=mat(0x4f2330,.72);
+      villagePart(tube,new THREE.TorusGeometry(.37,.10,9,26),rubber,0,.10,0).rotation.x=Math.PI/2;
+      villagePart(tube,new THREE.CylinderGeometry(.29,.32,.065,20),grip,0,.07,0);
+      for(const side of [-1,1]) villagePart(tube,new THREE.TorusGeometry(.075,.021,6,12),grip,side*.395,.17,.085).rotation.y=Math.PI/2;
+      tube.visible=false;
+      scene.add(tube);
+      return tube;
+    };
+    const playerTube=makeSnowTube(0xc52d4c);
+    const npcsTubes=[makeSnowTube(0xe6a130),makeSnowTube(0xa92044)];
+    const followSnowTube=(tube:THREE.Group,actor:THREE.Group)=>{
+      tube.visible=true;
+      tube.position.copy(actor.position);
+      tube.rotation.copy(actor.rotation);
+      actor.position.y+=.12;
+    };
     const positionSlideRider=(rider:THREE.Group,t:number)=>{
       slidePath.getPointAt(t,rider.position);
       snowmanSlide.localToWorld(rider.position);
@@ -530,16 +565,16 @@ export default function MarketScene({
     const lanternGlow = makeLanternGlow();
     for (const [x,z] of stallSites) {
       const toPath = new THREE.Vector2(-x,Math.abs(x)>13 ? 2-z : -z).normalize();
-      const pool = villagePart(scene,new THREE.PlaneGeometry(5.2,4.4),lanternGlow,x+toPath.x*1.57,.024,z+toPath.y*1.57);
+      const pool = villagePart(scene,new THREE.PlaneGeometry(6.4,5.6),lanternGlow,x+toPath.x*1.57,.024,z+toPath.y*1.57);
       pool.rotation.x=-Math.PI/2;
     }
     for(const cabin of CABINS){
-      if(cabin.id!=="restaurant" && cabin.id!=="cinema") continue;
+
       for(const offset of [1.6,3.7]){
         const windowZ=4.0;
         const x=cabin.x+Math.sin(cabin.yaw)*windowZ+Math.cos(cabin.yaw)*offset;
         const z=cabin.z+Math.cos(cabin.yaw)*windowZ-Math.sin(cabin.yaw)*offset;
-        const reflection=villagePart(scene,new THREE.PlaneGeometry(4.7,5.6),lanternGlow,x,.025,z);
+        const reflection=villagePart(scene,new THREE.PlaneGeometry(6.9,7.4),lanternGlow,x,.025,z);
         reflection.rotation.x=-Math.PI/2;
       }
     }
@@ -664,8 +699,16 @@ export default function MarketScene({
       npcs.push({actor,route,waypoint:(waypoint+1)%route.length,waitUntil:performance.now()+i*90});
     }
     const demoStart=performance.now();
+    const stairVisitors=(["visitor","elf","gingerbread"] as const).slice(0,mobile?2:3).map(id=>{
+      const actor=makeAvatar(id,"");
+      actor.scale.setScalar(.91);
+      scene.add(actor);
+      return actor;
+    });
+    const stairPoint=new THREE.Vector3();
     const coasterGuests=[
       {actor:makeAvatar("elf",""),activity:"slide",wait:1.8,duration:4.5},
+      {actor:makeAvatar("gingerbread",""),activity:"slide",wait:11,duration:4.5},
       {actor:makeAvatar("visitor",""),activity:"ski",wait:4.9,duration:SKI_DURATION},
     ] as const;
     coasterGuests.forEach(({actor})=>{actor.visible=false;scene.add(actor);});
@@ -847,6 +890,7 @@ export default function MarketScene({
           (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board) => { board.visible = true; });
         } else if (activity === "slide") {
           positionSlideRider(local,Math.min(elapsed/duration,1));
+          followSnowTube(playerTube,local);
           destination.copy(local.position);
         } else {
           duration = 4.5;
@@ -985,13 +1029,16 @@ export default function MarketScene({
         }
         poseAvatar(actor,step,dt);
       }
-      for(const {actor,activity,wait,duration} of coasterGuests){
+      if(activityRef.current!=="slide")playerTube.visible=false;
+      npcsTubes.forEach(tube=>{tube.visible=false;});
+      for(const [index,{actor,activity,wait,duration}] of coasterGuests.entries()){
         const elapsed=((now-demoStart)/1000)%41-wait;
         actor.visible=elapsed>=0&&elapsed<duration;
         if(!actor.visible)continue;
         const t=elapsed/duration;
         if(activity==="slide"){
           positionSlideRider(actor,t);
+          followSnowTube(npcsTubes[index],actor);
         }else{
           const z=THREE.MathUtils.lerp(SKI_START_Z,SKI_END_Z,t*t*(3-2*t));
           actor.position.set(skiCenter(z)+Math.sin(t*Math.PI*3)*1.1,skiHeight(z),z);
@@ -1001,6 +1048,15 @@ export default function MarketScene({
         boards?.forEach(board=>{board.visible=activity==="ski";});
         poseAvatar(actor,0,dt,activity);
       }
+      stairVisitors.forEach((actor,i)=>{
+        const phase=((Math.max(0,now-demoStart)/1000+i*5.3)%18)/18;
+        stairs.getPointAt(Math.min(1,phase*1.065),stairPoint);
+        actor.position.copy(snowmanSlide.localToWorld(stairPoint));
+        stairs.getTangentAt(Math.min(1,phase*1.065),stairDirection);
+        actor.rotation.y=snowmanSlide.rotation.y+Math.atan2(stairDirection.x,stairDirection.z);
+        actor.scale.setScalar(.91*THREE.MathUtils.clamp(Math.min(phase,1-phase)*24,.001,1));
+        poseAvatar(actor,phase<.935?1.04*dt:0,dt);
+      });
       snowWeather.update(dt);
       fountainLight.intensity=26+Math.sin(now*.002)*5;
       for(const {mesh,radius,y} of jetRings){
@@ -1066,6 +1122,7 @@ export default function MarketScene({
       window.removeEventListener("jj-zoom", onZoom);
       actors.forEach(disposeAvatar);
       coasterGuests.forEach(({actor})=>disposeAvatar(actor));
+      stairVisitors.forEach(disposeAvatar);
       santaFlight.dispose();
       villageMaterials.dispose();
       renderer.dispose();

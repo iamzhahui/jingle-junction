@@ -128,9 +128,9 @@ export function makeLanternGlow() {
   const context = canvas.getContext("2d");
   if (context) {
     const glow = context.createRadialGradient(32,32,2,32,32,32);
-    glow.addColorStop(0,"rgba(255,151,64,.91)");
-    glow.addColorStop(.38,"rgba(255,162,65,.52)");
-    glow.addColorStop(.72,"rgba(255,128,45,.20)");
+    glow.addColorStop(0,"rgba(255,163,77,.93)");
+    glow.addColorStop(.38,"rgba(255,155,57,.64)");
+    glow.addColorStop(.72,"rgba(255,126,44,.24)");
     glow.addColorStop(1,"rgba(255,153,66,0)");
     context.fillStyle=glow;
     context.fillRect(0,0,64,64);
@@ -242,10 +242,23 @@ export function buildSnowRanges(scene: THREE.Scene, slateMaterial: THREE.Materia
 
 export function buildMarketGate(scene: THREE.Scene) {
   const gate = new THREE.Group();
-  gate.position.z = ENTRY_Z;
+  gate.position.z=ENTRY_Z;
+  const stone=surface(0x8e7b75);
+  const grout=surface(0x51433e);
+  const needles=new THREE.ConeGeometry(.17,.58,6);
+  const spruce=surface(0x2c5140);
+  const evergreen=surface(0x173a2e);
   for (const side of [-1, 1]) {
     const x = side * 3.95;
-    villageBox(gate, timber, .56, 4.55, .6, x, 2.27, 0);
+    villageBox(gate,grout,.80,3.66,.89,x,1.83,0);
+    for(let row=0;row<11;row++){
+      const y=.17+row*.31;
+      villageBox(gate,stone,.78,.282,.86,x+.018*Math.sin(row*2.2),y,0);
+      for(const offset of [-.21,.21])villageBox(gate,stone,.385,.269,.091,x+offset+(row%2-.5)*.055,y,.444);
+    }
+    villageBox(gate,stone,.98,.19,1.06,x,3.49,0);
+    villageBox(gate,snow,.95,.104,1.02,x,3.605,0);
+    villageBox(gate,timber,.64,1.05,.71,x,4.0,0);
     villageBox(gate, snow, .9, .21, .85, x, .19, 0);
     villageBox(gate, brass, .56, .22, .58, x, 3.43, .39);
     villageBox(gate, warm, .33, .46, .32, x, 3.73, .39);
@@ -261,17 +274,32 @@ export function buildMarketGate(scene: THREE.Scene) {
     if (i % 3 === 0) villagePart(gate, new THREE.SphereGeometry(.16, 10, 6), surface(0xad252d, .36), x, y + .09, .25);
   }
   const arch = new THREE.CatmullRomCurve3(points);
-  villagePart(gate, new THREE.TubeGeometry(arch, 36, .28, 8, false), pine, 0, 0, 0);
+  villagePart(gate,new THREE.TubeGeometry(arch,48,.35,9,false),pine,0,0,0);
+  for(let i=0;i<=72;i++){
+    const t=i/72,p=arch.getPoint(t);
+    for(let layer=0;layer<5;layer++){
+      const a=layer*1.25+i*.65;
+      const sprig=villagePart(gate,needles,(i+layer)%3===0?spruce:evergreen,p.x+.15*Math.sin(a),p.y+.22*Math.cos(a),p.z+.26+.23*Math.sin(a));
+      sprig.rotation.set(.84*Math.sin(a),a,.92*Math.cos(a));
+      sprig.scale.setScalar(.85+.28*Math.sin(i*2.4+layer));
+    }
+    if(i%2===0)villagePart(gate,new THREE.SphereGeometry(.055,7,5),warm,p.x,p.y+.24*Math.cos(i),p.z+.53);
+  }
+  const crest=surface(0x95232a,.38);
+  const plaque=villageBox(gate,brass,4.61,1.03,.25,0,5.01,.56);
+  plaque.rotation.z=.002;
+  villageBox(gate,crest,4.42,.86,.267,0,5.01,.58);
   villagePart(gate, new THREE.TubeGeometry(arch, 36, .18, 7, false), snow, 0, .22, -.05);
   const ribbon=surface(0xb71e2e,.42), ball=surface(0xd23731,.25);
   const bowLoop=new THREE.SphereGeometry(1,14,10);
   const knot=villagePart(gate,bowLoop,ribbon,0,5.57,.34);
-  knot.scale.set(.23,.24,.17);
+  knot.position.set(0,5.87,.66);
+  knot.scale.set(.29,.26,.20);
   for(const side of [-1,1]){
-    const loop=villagePart(gate,bowLoop,ribbon,side*.48,5.69,.32);
-    loop.scale.set(.49,.24,.135);
+    const loop=villagePart(gate,bowLoop,ribbon,side*.59,5.99,.65);
+    loop.scale.set(.61,.30,.15);
     loop.rotation.z=side*.42;
-    const tail=villageBox(gate,ribbon,.32,.63,.073,side*.24,5.28,.27);
+    const tail=villageBox(gate,ribbon,.32,.63,.073,side*.32,5.56,.70);
     tail.rotation.z=side*.32;
     for(let i=0;i<5;i++) {
       const y=.65+i*.69;
