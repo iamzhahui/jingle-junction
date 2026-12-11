@@ -385,6 +385,11 @@ export function skiTerrainHeight(x: number, z: number) {
   return Math.max(0,(skiHeight(z)+(ridge+foothill)*THREE.MathUtils.smoothstep(SKI_END_Z-z,-2.6,1.7))*side*north*south);
 }
 
+export function isNearSkiRun(x: number, z: number) {
+  return z >= SKI_TERRAIN_START - 2 && z <= SKI_TERRAIN_END
+    && (skiTerrainHeight(x,z) > .2 || Math.abs(x-skiCenter(z)) < (z>0 ? 11 : 8));
+}
+
 export function buildSkiHill(scene: THREE.Scene) {
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
   const rows = 82, columns = 56;
@@ -418,8 +423,12 @@ export function buildSkiHill(scene: THREE.Scene) {
   hill.receiveShadow = true;
 
   const lodge = new THREE.Group();
-  const summitZ = SKI_START_Z - 4.7;
-  lodge.position.set(skiCenter(summitZ),skiTerrainHeight(skiCenter(summitZ),summitZ),summitZ);
+  const summitZ = SKI_START_Z - 2.1;
+  const summitX = skiCenter(summitZ)+3.1;
+  const summitY = skiHeight(SKI_START_Z)+.16;
+  lodge.position.set(summitX,summitY,summitZ);
+  const baseY = skiTerrainHeight(summitX,summitZ);
+  villageBox(scene,new THREE.MeshStandardMaterial({color:0xbecce4}),4.45,Math.max(.3,summitY-baseY+.45),3.25,summitX,(summitY+baseY-.45)/2,summitZ);
   lodge.scale.setScalar(1.26);
   lodge.rotation.y=-.16;
   const lodgeWall = new THREE.MeshStandardMaterial({color:0x794b35, roughness:.86});

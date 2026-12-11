@@ -11,7 +11,7 @@ import { EXTRA_STALLS } from "../lib/market-stalls";
 import { buildSantaFlight } from "./market-sleigh";
 import { CABINS, type CabinId } from "../lib/market-cabins";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
-import { buildChristmasTree, buildVillageLightHalos, buildFerrisWheel, buildFireworks, frameWheelShow, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z } from "./market-attractions";
+import { buildChristmasTree, buildVillageLightHalos, buildFerrisWheel, buildFireworks, frameWheelShow, buildSkiHill, isNearSkiRun, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z } from "./market-attractions";
 
 export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
 export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree" | "board"; index?: number } | { kind: "cabin"; cabin: CabinId };
@@ -362,7 +362,7 @@ export default function MarketScene({
         || trees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<2.45)
         || Math.hypot(x-FOUNTAIN_SITE.x,z-FOUNTAIN_SITE.z)<3.5 || (Math.abs(x)<5.25 && z>40) || (Math.abs(x)<11 && z<-32)
         || (x>-38 && x<-19 && z>-19 && z<-4)
-        || (z>-22&&z<25&&Math.abs(x-skiCenter(z))<4.1))return;
+        || (z>-25&&z<28&&Math.abs(x-skiCenter(z))<6.1))return;
       trees.push([x,z]);
       buildSnowPine(scene,x,z,height??skiTerrainHeight(x,z),scale,decorated);
     };
@@ -674,7 +674,7 @@ export default function MarketScene({
     const pointer = new THREE.Vector2();
     const orbit = { yaw: 0, pitch: 0.61, distance: 22, dragging: false, x: 0, y: 0 };
     let establishingView = true;
-    let openingZoom = 1;
+    let openingZoom = .72;
     const destination = new THREE.Vector3(local.position.x, 0, local.position.z);
     const onPointerDown = (event: PointerEvent) => {
       orbit.dragging = true;
@@ -902,10 +902,10 @@ export default function MarketScene({
         lastZoneCheck=now;
         let zone: NearbyTarget | null = null;
         const cabin= CABINS.find(({x,z,yaw})=>Math.hypot(local.position.x-x-2.5*Math.sin(yaw),local.position.z-z-2.5*Math.cos(yaw))<3);
-        if(cabin) zone={kind:"cabin",cabin:cabin.id};
+        if(isNearSkiRun(local.position.x,local.position.z)) zone={kind:"ski"};
+        else if(cabin) zone={kind:"cabin",cabin:cabin.id};
         else if(Math.hypot(local.position.x-BOARD_X,local.position.z-BOARD_Z)<3.6) zone={kind:"board"};
         else if (Math.hypot(local.position.x-WHEEL_X,local.position.z-WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
-        else if (local.position.x > 29 && local.position.z > -5 && local.position.z < 25) zone = { kind: "ski" };
         else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 9) zone={kind:"slide"};
         else if(benchSites.some(([x,z])=>Math.hypot(local.position.x-x,local.position.z-z)<3)) zone={kind:"bench"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
@@ -1021,8 +1021,9 @@ export default function MarketScene({
         cameraTarget.copy(rideFrame.eye);
         target.copy(rideFrame.aim);
       } else if (activityRef.current === "ski") {
-        cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
-        target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
+        const eyeZ=local.position.z-6.7;
+        cameraTarget.set(skiCenter(eyeZ),Math.max(local.position.y+6.4,skiTerrainHeight(skiCenter(eyeZ),eyeZ)+4.4),eyeZ);
+        target.set(local.position.x,local.position.y+.94,local.position.z+2.3);
       } else if (establishingView) {
         const portrait = THREE.MathUtils.smoothstep(camera.aspect,.45,1.35);
         cameraTarget.set(2, (11.7 + portrait * 5) * openingZoom, (70 + portrait * 7) * openingZoom);
@@ -1041,14 +1042,16 @@ export default function MarketScene({
         );
       }
       const cameraBlend = 1 - Math.exp(-dt * (riding ? 7 : 3.4));
-      camera.position.lerp(cameraTarget, cameraBlend);
-      cameraAim.lerp(target, cameraBlend);
+      if(activityRef.current==="ski") camera.position.copy(cameraTarget);
+      else camera.position.lerp(cameraTarget,cameraBlend);
+      if(activityRef.current==="ski") cameraAim.copy(target);
+      else cameraAim.lerp(target,cameraBlend);
       camera.lookAt(cameraAim);
       renderer.render(scene, camera);
       animation = requestAnimationFrame(animate);
     };
     const openingAspect = THREE.MathUtils.smoothstep(camera.aspect,.45,1.35);
-    camera.position.set(2,11.7+openingAspect*5,70+openingAspect*7);
+    camera.position.set(2,(11.7+openingAspect*5)*openingZoom,(70+openingAspect*7)*openingZoom);
     cameraAim.set(0,5.15,4-openingAspect*1.8);
     animation = requestAnimationFrame(animate);
 
