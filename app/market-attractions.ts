@@ -459,17 +459,17 @@ export function buildSkiHill(scene: THREE.Scene) {
   }
 }
 
-const showAim = new THREE.Vector3(WHEEL_X,11.8,WHEEL_Z-2);
-const showDirection = new THREE.Vector3(.25,.045,1).normalize();
+const showAim = new THREE.Vector3(WHEEL_X,14.3,WHEEL_Z-2);
+const showDirection = new THREE.Vector3(.14,.04,1).normalize();
 const showRight = new THREE.Vector3(0,1,0).cross(showDirection).normalize();
 const showUp = showDirection.clone().cross(showRight);
-const showLanes = [-19,-10,0,10,19];
+const showLanes = [-15,-8,0,8,15];
 const showSkyZ=WHEEL_Z-14;
 const showSkyX=(z:number)=>showAim.x+(z-showAim.z)*showDirection.x/showDirection.z;
 
 function fireworksStage(aspect: number) {
   const portrait = THREE.MathUtils.smoothstep(aspect,.42,1.15);
-  return { width:THREE.MathUtils.lerp(.26,1,portrait), radius:THREE.MathUtils.lerp(.62,1.22,portrait) };
+  return { width:THREE.MathUtils.lerp(.26,1,portrait), radius:THREE.MathUtils.lerp(.73,1.44,portrait) };
 }
 
 // Fit the wheel's base, gondolas and complete firework crowns within the ride viewport.
@@ -492,7 +492,7 @@ export function frameWheelShow(aspect: number, verticalFov: number) {
   // reach its maximum height, width and forward extent at the same point.
   for (const [index,lane] of showLanes.entries()) {
     const radius=11*stage.radius;
-    point.set(showSkyX(showSkyZ)+lane*stage.width,19.1+(index%3)*2.25,showSkyZ).sub(showAim);
+    point.set(showSkyX(showSkyZ)+lane*stage.width,22.8+(index%3)*2.35,showSkyZ).sub(showAim);
     const depth=point.dot(showDirection);
     const horizontal=halfHeight*aspect*.92;
     const vertical=halfHeight*.86;
@@ -535,7 +535,7 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
       if (stage) {
         const lane=(b+round*2)%showLanes.length;
         const z=showSkyZ-(seed%3)*2.2;
-        origin.set(showSkyX(z)+showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,z);
+        origin.set(showSkyX(z)+showLanes[lane]*stage.width,21.4+(lane%3)*2.35+(seed%3)*.7,z);
       } else {
         origin.set(Math.sin(seed * 1.73) * 31, 24 + (seed % 8) * 1.65, WHEEL_Z - 5 - (seed % 4) * 1.8);
       }
