@@ -2,14 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { buildMarketGate, buildMarketPavement, buildSnowPine, buildSnowRanges, gabledRoof, isMarketPavement, makeLanternGlow, villageBox, villagePart, winterGarland } from "./market-village";
+import { buildMarketFences, buildMarketFestoon, buildMarketGate, buildMarketPavement, buildSnowPine, buildSnowRanges, gabledRoof, iceRunMaterial, isMarketPavement, makeLanternGlow, villageBox, villagePart, winterGarland } from "./market-village";
 import { buildFeatureFacade, buildMarketVisitors, buildStallFront, facadeLamp, loadVillageMaterials } from "./market-facades";
-import { FOUNTAIN_SITE, MARKET_SPAWN, SLIDE_SITE } from "./market-landmarks";
+import { BOARD_SITE, FOUNTAIN_SITE, MARKET_SPAWN, MARKET_STALLS, PLAZA_RADIUS, SLIDE_SITE, WHEEL_BOARD_Z, WHEEL_X, marketFenceBlocks } from "./market-landmarks";
 import { batchMarketScenery, makeMarketSnow } from "./market-rendering";
 import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
+import { EXTRA_STALLS } from "../lib/market-stalls";
+import { buildSantaFlight } from "./market-sleigh";
 import { CABINS, type CabinId } from "../lib/market-cabins";
 import { RIDE_DURATION, type WheelStatus } from "../lib/ferris-wheel";
-import { buildChristmasTree, buildVillageLightHalos, buildFerrisWheel, buildFireworks, frameWheelShow, buildSkiHill, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z, WHEEL_BOARD_Z } from "./market-attractions";
+import { buildChristmasTree, buildVillageLightHalos, buildFerrisWheel, buildFireworks, frameWheelShow, buildSkiHill, isNearSkiRun, skiCenter, skiHeight, skiTerrainHeight, SKI_START_Z, SKI_END_Z } from "./market-attractions";
 
 export type MarketActivity = "ski" | "slide" | "dance" | "wheel" | "rest";
 export type NearbyTarget = { kind: Exclude<MarketActivity, "dance" | "rest"> | "bench" | "npc" | "vendor" | "tree" | "board"; index?: number } | { kind: "cabin"; cabin: CabinId };
@@ -120,7 +122,7 @@ function buildStreetLamp(scene: THREE.Scene, x: number, z: number, glow: THREE.M
   villageBox(scene, iron, .38, .13, .38, x, 2.99, z);
   villageBox(scene, glass, .28, .36, .28, x, 3.21, z);
   villagePart(scene, new THREE.ConeGeometry(.29, .29, 4), iron, x, 3.53, z).rotation.y = Math.PI / 4;
-  const pool = villagePart(scene, new THREE.PlaneGeometry(4.2,4.2), glow, x, .022, z);
+  const pool = villagePart(scene,new THREE.PlaneGeometry(6.15,6.15),glow,x,.034,z);
   pool.rotation.x = -Math.PI / 2;
 }
 
@@ -213,8 +215,7 @@ function buildCabin(scene: THREE.Scene, {id,x,z,yaw,wall,roof,trim,sign}: typeof
   }
 }
 
-const BOARD_X=6.7;
-const BOARD_Z=WHEEL_BOARD_Z+1.4;
+const {x:BOARD_X,z:BOARD_Z}=BOARD_SITE;
 
 function buildNoteBoard(scene: THREE.Scene, hits: THREE.Object3D[]) {
   const board=new THREE.Group();
@@ -295,13 +296,13 @@ export default function MarketScene({
     renderer.shadowMap.needsUpdate=true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.29;
+    renderer.toneMappingExposure = 1.43;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     mount.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xb7c5ff,0x894b39,.93));
+    scene.add(new THREE.HemisphereLight(0xc0ccff,0x9d6042,.99));
     const moon = new THREE.DirectionalLight(0xc3c9ff,1.27);
-    const fill = new THREE.DirectionalLight(0xffb971,1.18);
+    const fill = new THREE.DirectionalLight(0xffbd7d,1.62);
     fill.position.set(9,7,26);
     scene.add(fill);
     moon.position.set(-8, 18, 12);
@@ -329,50 +330,55 @@ export default function MarketScene({
     const villageMaterials=loadVillageMaterials();
     buildMarketPavement(scene,villageMaterials.stone);
     buildSnowRanges(scene,villageMaterials.slate);
+    buildMarketFences(scene);
+    buildMarketFestoon(scene);
     const gate = buildMarketGate(scene);
     addDoorSign(gate,"JINGLE JUNCTION","#57252a",4.97,.27,3.86);
 
     const pixelRatio = renderer.getPixelRatio();
     buildChristmasTree(scene, pixelRatio);
     const ferrisWheel = buildFerrisWheel(scene, pixelRatio);
-    const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts"];
+    const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts",...EXTRA_STALLS.map(stall=>stall.en)];
     const vendorColors = [0xb62029,0x32664c,0xb62029,0x47705a,0xb62029,0x9b242f,0xb62029,0x32664c,0xb62029,0x9b242f,0xb62029,0xa6322d];
     const hitTargets: THREE.Object3D[] = [];
-    // Marked stall pairs sit along the straight paths, with clear pedestrian space.
-    const stallSites: [number, number][] = [[-5.4,18],[5.4,18],[-10.8,9],[10.8,9],[-5.4,24],[5.4,24],[-5.4,-18],[5.4,-18],[-17,6.6],[17,-2.6],[-15.5,-3],[17,6.6]];
-    for (let i = 0; i < 12; i++) {
-      const [x,z] = stallSites[i];
-      const facing = Math.abs(x)<=6 ? (x<0 ? Math.PI*.39 : -Math.PI*.40)
-        : Math.abs(x)>13 ? (z<2 ? 0 : Math.PI) : Math.atan2(-x,-z);
-      buildStall(scene, x, z, vendorTitles[i], vendorColors[i], i, onVendor, hitTargets, facing);
-    }
+    const stallSites = MARKET_STALLS;
+    stallSites.forEach(([x,z,facing],i)=>{
+      buildStall(scene,x,z,vendorTitles[i],vendorColors[i%vendorColors.length],i,onVendor,hitTargets,facing);
+    });
     const cabinSites= CABINS.map(({x,z})=>[x,z] as const);
     CABINS.forEach(cabin=>buildCabin(scene,cabin,hitTargets,villageMaterials));
     buildNoteBoard(scene,hitTargets);
-    const treeSites: [number,number,number?][] = [
-      [-8,31],[-13,32],[-15,28],[-17,24],[-22,22],[-27,19],[-28,14],[-25,7],
-      [-16,14],[-20,15],[-26,-13],[-22,-17],[-20,-22],[-12,-23],[-9,-27],
-      [11,-31],[14,-27],[16,-24],[21,-21],[21,-16],[17,-10],[23,-8],
-      [25,9],[24,16],[20,18],[17,23],[15,30],[12,33],[4.5,34],[-4.8,34],
-      [36,-19,.77],[39,-17,.92],[41,-11,1.3],[40,-5,1],[40,1,.88],[39,8,.8],
-      [26,-17,1.08],[25,-11,.8],[27,-6,.75],
+    const treeSites:[number,number,number][] = [
+      [-12.8,39.5,1.25],[-18.9,38.9,1.15],[-22,36.3,1.4],[-27,33.6,1.33],[-33,31.4,1.33],[-35.7,27,1.34],[-37.3,19,1.62],
+      [-20,28,1.03],[-24,17,1.04],[-31,5.8,1.28],[-37,-6,1.12],[-38,-16,1.35],[-37,-22,1.57],
+      [-29,-22,1.06],[-25,-20,1.07],[-23,-25,1.4],[-20,-28,1.2],[-14,-30,1.1],[-12,-35,1.6],
+      [13,-38,1.3],[16,-33,1.52],[19,-29,1.6],[22,-25,1.08],[24,-22,.87],
+      [15.6,39.5,1.22],[19,38,1.42],[25,35,1.51],[31,31,1.40],[34,26,1.32],[39,23,1.48],
     ];
-    const trees: [number,number][] = [];
-    const pineAt = (x: number, z: number, scale: number, decorated = false) => {
-      if (isMarketPavement(x,z,1.25) || cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<5.25)
-        || stallSites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<2.75)
-        || trees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<2.9)
-        || Math.hypot(x-FOUNTAIN_SITE.x,z-FOUNTAIN_SITE.z)<3
-        || (Math.abs(x)<10 && z<-22)
-        || (x>-30 && x<-13 && z>-9.4 && z<4.7)
-        || (z>-20 && z<23 && Math.abs(x-skiCenter(z))<(z < SKI_START_Z ? 4.25 : 3.5))) return;
+    const trees:[number,number][]=[];
+    const pineAt=(x:number,z:number,scale:number,decorated:boolean,height?:number)=>{
+      if(isMarketPavement(x,z,1.05) || cabinSites.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<5.2)
+        || stallSites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<2.9)
+        || trees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<2.45)
+        || Math.hypot(x-FOUNTAIN_SITE.x,z-FOUNTAIN_SITE.z)<3.5 || (Math.abs(x)<5.25 && z>40) || (Math.abs(x)<11 && z<-32)
+        || (x>-38 && x<-19 && z>-19 && z<-4)
+        || (z>-25&&z<28&&Math.abs(x-skiCenter(z))<6.1))return;
       trees.push([x,z]);
-      buildSnowPine(scene,x,z,skiTerrainHeight(x,z),scale,decorated);
+      buildSnowPine(scene,x,z,height??skiTerrainHeight(x,z),scale,decorated);
     };
-    treeSites.forEach(([x,z,scale],i)=>pineAt(x,z,scale??1.20+i%4*.18,i%3!==1));
-    for (let i=0;i<90;i++){
-      const angle=i*2.39996, radius=31+(i%9)*2.35;
-      pineAt(Math.cos(angle)*radius,Math.sin(angle)*radius,1.12+(i%6)*.18,i%9===0);
+    treeSites.forEach(([x,z,scale],i)=>pineAt(x,z,scale,i%3!==2));
+    // Irregular belts are rooted at the terrain elevation, leaving the piste and summit hut clear.
+    for(const side of [-1,1]){
+      for(let i=0;i<30;i++){
+        const z=-20.5+(i%12)*3.75+Math.sin(i*1.8)*.86;
+        const x=skiCenter(z)+side*(5.7+Math.floor(i/12)*4.2+(i%4)*.57);
+        pineAt(x,z,.63+(i%7)*.125,z>4&&i%4===0);
+      }
+    }
+    for(let i=0;i<(mobile?84:112);i++){
+      const angle=i*2.39996,radius=39+(i%8)*2.8;
+      const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+      if(z > -43 && z<54 && x<60) pineAt(x,z,.93+(i%6)*.21,i%7===0);
     }
     buildSkiHill(scene);
 
@@ -380,7 +386,7 @@ export default function MarketScene({
     snowmanSlide.position.set(SLIDE_SITE.x, 0, SLIDE_SITE.z);
     snowmanSlide.rotation.y = SLIDE_SITE.yaw;
     scene.add(snowmanSlide);
-    snowmanSlide.scale.setScalar(1.26);
+    snowmanSlide.scale.setScalar(1.46);
     snowmanSlide.updateMatrixWorld(true);
 
     const snowmanSnow = mat(0xf6f5ed);
@@ -430,32 +436,37 @@ export default function MarketScene({
       new THREE.Vector3(1.24,2.85,5.46),new THREE.Vector3(.48,1.38,7.38),
       new THREE.Vector3(-.59,.45,9.15),new THREE.Vector3(-.42,.052,11.05),
     ]);
-    const slidePoints = slidePath.computeFrenetFrames(56,false);
-    const floorVertices: number[] = [], floorIndices: number[] = [];
-    const edgeCurves: [THREE.Vector3[],THREE.Vector3[]]=[[],[]];
-    const slideSegments = 56;
-    for (let i=0;i<=slideSegments;i++) {
-      const center=slidePath.getPointAt(i/slideSegments);
-      const tangent=slidePoints.tangents[i];
+    const slideSegments=64,crossSegments=8;
+    const slidePoints=slidePath.computeFrenetFrames(slideSegments,false);
+    const floorVertices:number[]=[], floorIndices:number[]=[], iceUv:number[]=[], iceColors:number[]=[];
+    const edgeCurves:[THREE.Vector3[],THREE.Vector3[]]=[[],[]];
+    const deep=new THREE.Color(0x07519a), pale=new THREE.Color(0x94e8fa), color=new THREE.Color();
+    for(let i=0;i<=slideSegments;i++){
+      const t=i/slideSegments, center=slidePath.getPointAt(t), tangent=slidePoints.tangents[i];
       const right=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
-      for(const [edge,side] of [-1,1].entries()){
-        const point=center.clone().addScaledVector(right,side*1.12);
+      for(let j=0;j<=crossSegments;j++){
+        const u=j/crossSegments, bank=Math.pow(Math.abs(u-.5)*2,2.6);
+        const point=center.clone().addScaledVector(right,(u-.5)*2.26);
+        point.y+=bank*.18;
         floorVertices.push(point.x,point.y,point.z);
-        edgeCurves[edge].push(point.add(new THREE.Vector3(0,.18,0)));
-      }
-      if (i < slideSegments) {
-        const left=i*2;
-        floorIndices.push(left,left+2,left+1,left+1,left+2,left+3);
+        iceUv.push(u,t);
+        color.copy(deep).lerp(pale,.18+bank*.43+t*.26+.08*Math.sin(t*21+u*6));
+        iceColors.push(color.r,color.g,color.b);
+        if(j===0||j===crossSegments)edgeCurves[j===0?0:1].push(point.add(new THREE.Vector3(0,.055,0)));
+        if(i<slideSegments&&j<crossSegments){
+          const k=i*(crossSegments+1)+j, next=k+crossSegments+1;
+          floorIndices.push(k,next,k+1,k+1,next,next+1);
+        }
       }
     }
-    const slideFloor = new THREE.BufferGeometry();
+    const slideFloor=new THREE.BufferGeometry();
     slideFloor.setAttribute("position",new THREE.Float32BufferAttribute(floorVertices,3));
+    slideFloor.setAttribute("iceUv",new THREE.Float32BufferAttribute(iceUv,2));
+    slideFloor.setAttribute("color",new THREE.Float32BufferAttribute(iceColors,3));
     slideFloor.setIndex(floorIndices);
     slideFloor.computeVertexNormals();
-    addSnowmanPart(slideFloor,new THREE.MeshStandardMaterial({
-      color:0x4ba9e9,roughness:.24,metalness:.12,emissive:0x124875,emissiveIntensity:.72,side:THREE.DoubleSide,
-    }),0,0,0).receiveShadow=true;
-    const ice=mat(0xbfeaff,.31);
+    addSnowmanPart(slideFloor,iceRunMaterial(),0,0,0).receiveShadow=true;
+    const ice=new THREE.MeshPhysicalMaterial({color:0x9ae9ff,roughness:.18,clearcoat:.86,emissive:0x145679,emissiveIntensity:.37});
     const light=new THREE.MeshBasicMaterial({color:0x91e5ff});
     for(const points of edgeCurves){
       const curve = new THREE.CatmullRomCurve3(points);
@@ -509,7 +520,13 @@ export default function MarketScene({
       stitch.rotation.z=-.31;
     }
     const slideLanding = snowmanSlide.localToWorld(slidePath.getPointAt(1));
-    const slideHeading = new THREE.Vector3();
+    const slideHeading=new THREE.Vector3();
+    const positionSlideRider=(rider:THREE.Group,t:number)=>{
+      slidePath.getPointAt(t,rider.position);
+      snowmanSlide.localToWorld(rider.position);
+      slidePath.getTangentAt(t,slideHeading);
+      rider.rotation.set(-.21,snowmanSlide.rotation.y+Math.atan2(slideHeading.x,slideHeading.z),0);
+    };
     const lanternGlow = makeLanternGlow();
     for (const [x,z] of stallSites) {
       const toPath = new THREE.Vector2(-x,Math.abs(x)>13 ? 2-z : -z).normalize();
@@ -526,11 +543,15 @@ export default function MarketScene({
         reflection.rotation.x=-Math.PI/2;
       }
     }
-    for (let i=0;i<14;i++) {
-      const angle=(i+.36)/14*Math.PI*2;
-      buildStreetLamp(scene,Math.cos(angle)*12.6,Math.sin(angle)*12.6,lanternGlow);
+    for (let i=0;i<18;i++) {
+      const angle=(i+.36)/18*Math.PI*2;
+      buildStreetLamp(scene,Math.cos(angle)*(PLAZA_RADIUS-.42),Math.sin(angle)*(PLAZA_RADIUS-.42),lanternGlow);
     }
-    for (const z of [16,22,27,-17,-23]) for (const x of [-3.72,3.72]) buildStreetLamp(scene,x,z,lanternGlow);
+    for(const z of [19,25,32,39,-19,-25,-31,-35]) for(const x of [-4.51,4.51]) buildStreetLamp(scene,x,z,lanternGlow);
+    for(const x of [-27,-22,-17,17,22,27]) for(const z of [-.27,5.28]) buildStreetLamp(scene,x,z,lanternGlow);
+    for(const [x,z] of [[-22,-6.2],[-25,-10.2],[3.6,-32.1],[-9.5,-35.2],[32.8,13.5],[-2.65,46.9],[2.65,46.9]]){
+      buildStreetLamp(scene,x,z,lanternGlow);
+    }
 
     const benchSites = [[-7,-6],[7,6]];
     benchSites.forEach(([x,z])=>{
@@ -584,25 +605,7 @@ export default function MarketScene({
     const animateFireworks = buildFireworks(scene, pixelRatio);
     const animateVisitors = buildMarketVisitors(scene,mobile);
     const local = makeAvatar(avatar, name);
-    const sleigh=new THREE.Group();
-    const sled=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.65,1.1),mat(0xa93235));
-    sled.position.y=0.5;
-    sleigh.add(sled);
-    const santaSeat=makeAvatar("santa","");
-    santaSeat.scale.setScalar(0.9);
-    santaSeat.position.set(-0.25,0.7,0);
-    sleigh.add(santaSeat);
-    const sleighDeer: THREE.Group[] = [];
-    for(let i=0;i<4;i++){
-      const deer=makeAvatar("reindeer","");
-      deer.rotation.y=Math.PI/2;
-      deer.scale.setScalar(.78);
-      deer.position.set(2.5+i*1.6,.03,i%2?1:-.42);
-      sleigh.add(deer);
-      sleighDeer.push(deer);
-    }
-    sleigh.position.set(-30,17,-10);
-    scene.add(sleigh);
+    const santaFlight=buildSantaFlight(scene,mobile);
 
     const snowWeather=makeMarketSnow(mobile);
     scene.add(snowWeather.flakes);
@@ -640,22 +643,38 @@ export default function MarketScene({
       actor.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-14*dt));
     };
     const remotePool: AvatarId[] = ["santa", "elf", "reindeer", "visitor", "gingerbread", "snowman"];
-    const npcPositions: [number, number][] = [[-5,-5],[4,4],[-8,7],[9,6],[-12,0],[11,-3],[-4,13],[4,13],[-7,-12],[7,-12],[-2,-8],[3,-9]];
-    npcPositions.forEach(([x, z], i) => {
-      const guest = makeAvatar(remotePool[i % remotePool.length], ["Merry", "Noel", "Pinecone", "Jules", "Peppermint", "Sunny", "Cocoa", "Juniper", "Cookie", "Winter", "Jingle", "Bluebell"][i]);
-      guest.position.set(x, 0, z);
-      guest.userData.walkTarget = new THREE.Vector3(x,0,z);
-      guest.userData.walkWaitUntil = performance.now() + Math.random()*1200;
-      guest.rotation.y = Math.random() * Math.PI * 2;
-      scene.add(guest);
-      actors.set(`npc-${i}`, guest);
-    });
+    const npcRoutes: [number,number][][]=[
+      [[-3.2,31],[-3.1,22],[-5.5,13],[-11.1,9.0],[-15.1,6.2],[-22.5,4.8],[-29.4,3],[-22,1.2],[-15,.7],[-10.5,8.3]],
+      [[3.1,35.7],[2.7,27.2],[3,19],[6,13],[13,7.5],[20.5,3.4],[28.6,4.4],[32.8,12.8],[28,13.1],[22,4.4]],
+      [[4.1,9],[6.2,3.4],[5.7,-6.6],[3.5,-15],[2.8,-23.5],[2,-30],[2.1,-35],[6.1,-34.7],[6.1,-32.4],[2.5,-27]],
+      [[-4.1,9.1],[-6.1,4],[-6.3,-6.5],[-3.5,-15.7],[-3.1,-23.6],[-3.5,-29.6],[-3,-34.9],[-1.3,-35.8],[-1.0,-28]],
+      [[-8.7,30.7],[-9.3,26.8],[-14.5,24.4],[-20.5,23.2],[-24.4,23.9],[-21.3,21.6],[-17.7,21.1],[-12.9,24.7]],
+      [[8.9,30.4],[8.6,27.8],[15.5,25.1],[20.8,22.4],[24.6,22.1],[24.4,19.4],[20.4,21.2],[14.9,23.5]],
+      [[-7.1,-9.1],[-12.9,-5.4],[-17,-4.4],[-21.1,-6.8],[-23.5,-8.8],[-25,-8.8],[-23,-7.1],[-18,-2.9],[-13.1,-.7]],
+    ];
+    const npcNames=["Merry","Noel","Pinecone","Jules","Peppermint","Sunny","Cocoa","Juniper","Cookie","Winter","Jingle","Bluebell","Robin","Holly","Clove","Nutmeg","Hazel","Ginger","Aspen","Fir"];
+    const npcs:{actor:THREE.Group;route:[number,number][];waypoint:number;waitUntil:number}[]=[];
+    for(let i=0;i<(mobile?14:20);i++){
+      const route=npcRoutes[i%npcRoutes.length], waypoint=(Math.floor(i/npcRoutes.length)*3+i)%route.length;
+      const [x,z]=route[waypoint];
+      const actor=makeAvatar(remotePool[i%remotePool.length],npcNames[i]);
+      actor.position.set(x,skiTerrainHeight(x,z),z);
+      scene.add(actor);
+      actors.set(`npc-${i}`,actor);
+      npcs.push({actor,route,waypoint:(waypoint+1)%route.length,waitUntil:performance.now()+i*90});
+    }
+    const demoStart=performance.now();
+    const coasterGuests=[
+      {actor:makeAvatar("elf",""),activity:"slide",wait:1.8,duration:4.5},
+      {actor:makeAvatar("visitor",""),activity:"ski",wait:4.9,duration:SKI_DURATION},
+    ] as const;
+    coasterGuests.forEach(({actor})=>{actor.visible=false;scene.add(actor);});
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const orbit = { yaw: 0, pitch: 0.61, distance: 22, dragging: false, x: 0, y: 0 };
     let establishingView = true;
-    let openingZoom = 1;
+    let openingZoom = .72;
     const destination = new THREE.Vector3(local.position.x, 0, local.position.z);
     const onPointerDown = (event: PointerEvent) => {
       orbit.dragging = true;
@@ -780,7 +799,7 @@ export default function MarketScene({
           ferrisWheel.passenger(ride.seat, local.position);
           local.rotation.set(0, Math.PI, 0);
         } else {
-          local.position.set(0, 0, WHEEL_BOARD_Z);
+          local.position.set(WHEEL_X,0,WHEEL_BOARD_Z);
           local.scale.setScalar(1);
           destination.copy(local.position);
           activityRef.current = null;
@@ -827,10 +846,7 @@ export default function MarketScene({
           destination.copy(local.position);
           (local.userData.skiBoards as THREE.Mesh[] | undefined)?.forEach((board) => { board.visible = true; });
         } else if (activity === "slide") {
-          slidePath.getPointAt(Math.min(elapsed / duration, 1), local.position);
-          snowmanSlide.localToWorld(local.position);
-          slidePath.getTangentAt(Math.min(elapsed / duration, 1),slideHeading);
-          local.rotation.set(-.21, snowmanSlide.rotation.y + Math.atan2(slideHeading.x,slideHeading.z), 0);
+          positionSlideRider(local,Math.min(elapsed/duration,1));
           destination.copy(local.position);
         } else {
           duration = 4.5;
@@ -868,8 +884,13 @@ export default function MarketScene({
         }
       }
       if (!leavingSeat && !activityRef.current) {
-        local.position.x = THREE.MathUtils.clamp(local.position.x, -31, 39);
-        local.position.z = THREE.MathUtils.clamp(local.position.z, -31, 36);
+        if(marketFenceBlocks(beforeX,beforeZ,local.position.x,local.position.z)){
+          local.position.x=beforeX;
+          local.position.z=beforeZ;
+          destination.copy(local.position);
+        }
+        local.position.x = THREE.MathUtils.clamp(local.position.x,-43,54);
+        local.position.z = THREE.MathUtils.clamp(local.position.z,-42,51);
         local.position.y = skiTerrainHeight(local.position.x, local.position.z);
       }
       if(giftOther&&giftProgress<1&&!activityRef.current&&length<.05){
@@ -881,14 +902,17 @@ export default function MarketScene({
         lastZoneCheck=now;
         let zone: NearbyTarget | null = null;
         const cabin= CABINS.find(({x,z,yaw})=>Math.hypot(local.position.x-x-2.5*Math.sin(yaw),local.position.z-z-2.5*Math.cos(yaw))<3);
-        if(cabin) zone={kind:"cabin",cabin:cabin.id};
+        if(isNearSkiRun(local.position.x,local.position.z)) zone={kind:"ski"};
+        else if(cabin) zone={kind:"cabin",cabin:cabin.id};
         else if(Math.hypot(local.position.x-BOARD_X,local.position.z-BOARD_Z)<3.6) zone={kind:"board"};
-        else if (Math.hypot(local.position.x, local.position.z - WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
-        else if (local.position.x > 21 && local.position.z > -4 && local.position.z < 25) zone = { kind: "ski" };
+        else if (Math.hypot(local.position.x-WHEEL_X,local.position.z-WHEEL_BOARD_Z) < 6) zone = { kind: "wheel" };
         else if(Math.hypot(local.position.x - slideLanding.x, local.position.z - slideLanding.z) < 9) zone={kind:"slide"};
         else if(benchSites.some(([x,z])=>Math.hypot(local.position.x-x,local.position.z-z)<3)) zone={kind:"bench"};
         else if(Math.hypot(local.position.x,local.position.z)<5.5) zone={kind:"tree"};
-        else for(let i=0;i<npcPositions.length;i++) if(Math.hypot(local.position.x-npcPositions[i][0],local.position.z-npcPositions[i][1])<2.5){zone={kind:"npc",index:i};break;}
+        else {
+          const index=npcs.findIndex(({actor})=>Math.hypot(local.position.x-actor.position.x,local.position.z-actor.position.z)<2.5);
+          if(index>=0)zone={kind:"npc",index};
+        }
         if(!zone) for(let i=0;i<stallSites.length;i++) if(Math.hypot(local.position.x-stallSites[i][0],local.position.z-stallSites[i][1])<4.2){zone={kind:"vendor",index:i};break;}
         const key=zone ? zone.kind+(zone.kind==="cabin"?zone.cabin:String(zone.index??"")) : "";
         if(key!==lastZone){lastZone=key;onNearby(zone);}
@@ -943,29 +967,40 @@ export default function MarketScene({
         present.scale.setScalar(Math.max(.01,Math.min(1,giftProgress*9,(1-giftProgress)*8)));
       }
 
-      poseAvatar(santaSeat,0,dt,"wheel");
-      sleighDeer.forEach(deer=>poseAvatar(deer,2.35*dt,dt));
-      actors.forEach((actor, id) => {
-        if (id.startsWith("npc-")) {
-          const home = npcPositions[Number(id.slice(4))];
-          if (home) {
-            let walkTarget = actor.userData.walkTarget as THREE.Vector3 | undefined;
-            if (!walkTarget) { walkTarget = new THREE.Vector3(home[0],0,home[1]); actor.userData.walkTarget = walkTarget; }
-            let dx = walkTarget.x-actor.position.x, dz = walkTarget.z-actor.position.z;
-            let distance = Math.hypot(dx,dz);
-            if(distance<.2 && now>(actor.userData.walkWaitUntil??0)) {
-              const angle=Math.random()*Math.PI*2, radius=1.2+Math.random()*2.1;
-              walkTarget.set(THREE.MathUtils.clamp(home[0]+Math.cos(angle)*radius,-13,13),0,THREE.MathUtils.clamp(home[1]+Math.sin(angle)*radius,-14,14));
-              actor.userData.walkWaitUntil=now+450+Math.random()*1300;
-              dx=walkTarget.x-actor.position.x; dz=walkTarget.z-actor.position.z; distance=Math.hypot(dx,dz);
-            }
-            const walking=distance>.2 && now>(actor.userData.walkWaitUntil??0);
-            const step=walking?Math.min(distance,1.17*dt):0;
-            if(step){actor.position.x+=dx/distance*step;actor.position.z+=dz/distance*step;actor.rotation.y=Math.atan2(dx,dz);}
-            poseAvatar(actor,step,dt);
-          }
+      santaFlight.update(now,dt);
+      for(const npc of npcs){
+        const {actor,route,waypoint}=npc;
+        const [x,z]=route[waypoint];
+        const dx=x-actor.position.x,dz=z-actor.position.z,distance=Math.hypot(dx,dz);
+        let step=0;
+        if(distance<.16){
+          npc.waypoint=(waypoint+1)%route.length;
+          npc.waitUntil=now+210+waypoint%3*385;
+        }else if(now>=npc.waitUntil){
+          step=Math.min(distance,1.48*dt);
+          actor.position.x+=dx/distance*step;
+          actor.position.z+=dz/distance*step;
+          actor.position.y=skiTerrainHeight(actor.position.x,actor.position.z);
+          turnTowards(actor,Math.atan2(dx,dz),dt);
         }
-      });
+        poseAvatar(actor,step,dt);
+      }
+      for(const {actor,activity,wait,duration} of coasterGuests){
+        const elapsed=((now-demoStart)/1000)%41-wait;
+        actor.visible=elapsed>=0&&elapsed<duration;
+        if(!actor.visible)continue;
+        const t=elapsed/duration;
+        if(activity==="slide"){
+          positionSlideRider(actor,t);
+        }else{
+          const z=THREE.MathUtils.lerp(SKI_START_Z,SKI_END_Z,t*t*(3-2*t));
+          actor.position.set(skiCenter(z)+Math.sin(t*Math.PI*3)*1.1,skiHeight(z),z);
+          actor.rotation.set(.24,Math.atan2(skiCenter(z+.2)-skiCenter(z),.2),Math.cos(t*Math.PI*3)*.12);
+        }
+        const boards=actor.userData.skiBoards as THREE.Mesh[]|undefined;
+        boards?.forEach(board=>{board.visible=activity==="ski";});
+        poseAvatar(actor,0,dt,activity);
+      }
       snowWeather.update(dt);
       fountainLight.intensity=26+Math.sin(now*.002)*5;
       for(const {mesh,radius,y} of jetRings){
@@ -980,19 +1015,19 @@ export default function MarketScene({
       }
       animateFireworks(dt, riding, camera.aspect);
       animateVisitors(now/1000);
-      sleigh.position.x = -30 + (now * .0024) % 60;
-      sleigh.position.y = 19 + Math.sin(now * .0007) * 1.1;
+
 
       if (riding) {
         cameraTarget.copy(rideFrame.eye);
         target.copy(rideFrame.aim);
       } else if (activityRef.current === "ski") {
-        cameraTarget.set(local.position.x + 5, local.position.y + 7, local.position.z - 11);
-        target.set(local.position.x, Math.max(1, local.position.y - .5), local.position.z + 5);
+        const eyeZ=local.position.z-6.7;
+        cameraTarget.set(skiCenter(eyeZ),Math.max(local.position.y+6.4,skiTerrainHeight(skiCenter(eyeZ),eyeZ)+4.4),eyeZ);
+        target.set(local.position.x,local.position.y+.94,local.position.z+2.3);
       } else if (establishingView) {
         const portrait = THREE.MathUtils.smoothstep(camera.aspect,.45,1.35);
-        cameraTarget.set(2, (18 + portrait * 6.5) * openingZoom, (51 + portrait * 11) * openingZoom);
-        target.set(0, 6.1, 1 - portrait * 3);
+        cameraTarget.set(2, (11.7 + portrait * 5) * openingZoom, (70 + portrait * 7) * openingZoom);
+        target.set(0, 5.15, 4 - portrait * 1.8);
       } else {
         const northView = THREE.MathUtils.smoothstep(-local.position.z, 4, 25);
         target.set(
@@ -1007,15 +1042,17 @@ export default function MarketScene({
         );
       }
       const cameraBlend = 1 - Math.exp(-dt * (riding ? 7 : 3.4));
-      camera.position.lerp(cameraTarget, cameraBlend);
-      cameraAim.lerp(target, cameraBlend);
+      if(activityRef.current==="ski") camera.position.copy(cameraTarget);
+      else camera.position.lerp(cameraTarget,cameraBlend);
+      if(activityRef.current==="ski") cameraAim.copy(target);
+      else cameraAim.lerp(target,cameraBlend);
       camera.lookAt(cameraAim);
       renderer.render(scene, camera);
       animation = requestAnimationFrame(animate);
     };
     const openingAspect = THREE.MathUtils.smoothstep(camera.aspect,.45,1.35);
-    camera.position.set(2,18+openingAspect*6.5,51+openingAspect*11);
-    cameraAim.set(0,6.1,1-openingAspect*3);
+    camera.position.set(2,(11.7+openingAspect*5)*openingZoom,(70+openingAspect*7)*openingZoom);
+    cameraAim.set(0,5.15,4-openingAspect*1.8);
     animation = requestAnimationFrame(animate);
 
     return () => {
@@ -1028,8 +1065,8 @@ export default function MarketScene({
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("jj-zoom", onZoom);
       actors.forEach(disposeAvatar);
-      sleighDeer.forEach(disposeAvatar);
-      disposeAvatar(santaSeat);
+      coasterGuests.forEach(({actor})=>disposeAvatar(actor));
+      santaFlight.dispose();
       villageMaterials.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

@@ -1,11 +1,13 @@
 import * as THREE from "three";
 
-import { ENTRY_Z, PLAZA_RADIUS } from "./market-landmarks";
+import { ENTRY_Z, FOUNTAIN_SITE, MARKET_FENCES, MARKET_LANES, PLAZA_RADIUS } from "./market-landmarks";
 
 export function isMarketPavement(x: number, z: number, margin = 0) {
-  return Math.hypot(x, z) < PLAZA_RADIUS + margin
-    || (Math.abs(x) < 4.04 + margin && z > -29 - margin && z < 37 + margin)
-    || (Math.abs(z - 2) < 2.6 + margin && x > -21 - margin && x < 23 + margin);
+  return Math.hypot(x,z)<PLAZA_RADIUS+margin || MARKET_LANES.some(({from,to,width})=>{
+    const dx=to[0]-from[0], dz=to[1]-from[1];
+    const t=THREE.MathUtils.clamp(((x-from[0])*dx+(z-from[1])*dz)/(dx*dx+dz*dz),0,1);
+    return Math.hypot(x-from[0]-t*dx,z-from[1]-t*dz)<width/2+margin;
+  });
 }
 
 const surface = (color: number, roughness = .86) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -126,9 +128,9 @@ export function makeLanternGlow() {
   const context = canvas.getContext("2d");
   if (context) {
     const glow = context.createRadialGradient(32,32,2,32,32,32);
-    glow.addColorStop(0,"rgba(255,139,46,.78)");
-    glow.addColorStop(.38,"rgba(255,156,57,.52)");
-    glow.addColorStop(.72,"rgba(255,128,39,.14)");
+    glow.addColorStop(0,"rgba(255,151,64,.91)");
+    glow.addColorStop(.38,"rgba(255,162,65,.52)");
+    glow.addColorStop(.72,"rgba(255,128,45,.20)");
     glow.addColorStop(1,"rgba(255,153,66,0)");
     context.fillStyle=glow;
     context.fillRect(0,0,64,64);
@@ -140,25 +142,31 @@ export function makeLanternGlow() {
 
 export function buildMarketPavement(scene: THREE.Scene, map: THREE.Texture) {
   const paving = new THREE.MeshStandardMaterial({map,color:0xffdbbe,roughness:.36,metalness:.12,emissive:0x462f30,emissiveIntensity:.23});
-  const path = (geometry: THREE.BufferGeometry, x: number, y: number, z: number) => {
+  const path = (geometry: THREE.BufferGeometry, x: number, y: number, z: number, yaw=0) => {
     const positions = geometry.getAttribute("position");
     const uv = geometry.getAttribute("uv");
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (positions.getX(i) + x) / 5.1, (positions.getY(i) - z) / 5.1);
+    const cos=Math.cos(yaw),sin=Math.sin(yaw);
+    for(let i=0;i<uv.count;i++){
+      const a=positions.getX(i),b=positions.getY(i);
+      uv.setXY(i,(a*cos-b*sin+x)/5.1,(a*sin+b*cos-z)/5.1);
+    }
     const mesh = villagePart(scene, geometry, paving, x, y, z);
-    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.set(-Math.PI/2,0,yaw,"XYZ");
     mesh.receiveShadow = true;
   };
-  path(new THREE.CircleGeometry(PLAZA_RADIUS, 100), 0, .005, 0);
-  path(new THREE.PlaneGeometry(8.15, 66), 0, -.012, 4);
-  path(new THREE.PlaneGeometry(44, 5.2), 1, -.026, 2);
-  for(const side of [-1,1]) {
-    path(new THREE.CircleGeometry(4.65,48),side*8.25,-.016,24.55);
-    path(new THREE.CircleGeometry(5.25,48),side*14.6,-.018,3.9);
+  path(new THREE.CircleGeometry(PLAZA_RADIUS,100),0,.018,0);
+  MARKET_LANES.forEach(({from,to,width},i)=>{
+    const dx=to[0]-from[0],dz=to[1]-from[1];
+    path(new THREE.PlaneGeometry(Math.hypot(dx,dz),width),(from[0]+to[0])/2,-.014-i*.004,(from[1]+to[1])/2,Math.atan2(-dz,dx));
+  });
+  for(const side of [-1,1]){
+    path(new THREE.CircleGeometry(5.3,48),side*10.1,-.012,31.45);
+    path(new THREE.CircleGeometry(4.3,48),side*23.0,-.018,3.9);
   }
-  path(new THREE.CircleGeometry(5.8,54),2.95,-.019,-25.2);
-  const rim = villagePart(scene, new THREE.RingGeometry(12.23, 12.53, 96), surface(0xa99683), 0, .011, 0);
+  path(new THREE.CircleGeometry(2.32,52),FOUNTAIN_SITE.x,-.011,FOUNTAIN_SITE.z);
+  const rim = villagePart(scene, new THREE.RingGeometry(PLAZA_RADIUS-.50,PLAZA_RADIUS-.25,96), surface(0xa99683), 0, .024, 0);
   rim.rotation.x = -Math.PI / 2;
-  const inner = villagePart(scene, new THREE.RingGeometry(4.7, 4.84, 72), surface(0xa99683), 0, .011, 0);
+  const inner = villagePart(scene, new THREE.RingGeometry(4.7, 4.84, 72), surface(0xa99683), 0, .024, 0);
   inner.rotation.x = -Math.PI / 2;
 }
 
@@ -192,7 +200,7 @@ export function buildSnowRanges(scene: THREE.Scene, slateMaterial: THREE.Materia
     { x:6,z:-78,h:26,rx:25,rz:18 },
     { x:32,z:-73,h:22,rx:26,rz:18 },
     { x:54,z:-58,h:23,rx:25,rz:20 },
-    { x:-48,z:-43,h:12,rx:22,rz:13 },
+    { x:-53,z:-42,h:12,rx:22,rz:13 },
     { x:-28,z:-49,h:14,rx:16,rz:12 },
     { x:26,z:-54,h:15,rx:20,rz:12 },
     { x:52,z:-42,h:18,rx:18,rz:15 },
@@ -224,6 +232,11 @@ export function buildSnowRanges(scene: THREE.Scene, slateMaterial: THREE.Materia
   ridgeGeometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   ridgeGeometry.computeVertexNormals();
   villagePart(scene,ridgeGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,-.115,0);
+  for(const [x,z,sx,sy,sz] of [[-37,-24,9.8,1.9,6.6],[-44,-31,12,3.0,8.3],[-26,-29,9,1.5,6.3],[-47,-21,7,1.1,5]]){
+    const bank=villagePart(scene,driftGeometry,snow,x,-.40,z);
+    bank.scale.set(sx,sy,sz);
+    bank.rotation.y=.21;
+  }
 
 }
 
@@ -270,4 +283,104 @@ export function buildMarketGate(scene: THREE.Scene) {
   }
   scene.add(gate);
   return gate;
+}
+
+export function buildMarketFences(scene: THREE.Scene) {
+  const wood=surface(0x6f432c), dark=surface(0x4a2c23), berry=surface(0xa5222b,.34);
+  const bulb=new THREE.SphereGeometry(.068,7,5), bead=new THREE.SphereGeometry(.11,9,6);
+  for(const line of MARKET_FENCES){
+    for(let segment=1;segment<line.length;segment++){
+      const [ax,az]=line[segment-1], [bx,bz]=line[segment];
+      const spans=Math.ceil(Math.hypot(bx-ax,bz-az)/2.18);
+      for(let i=0;i<spans;i++){
+        const start=i/spans,end=(i+1)/spans;
+        const x1=THREE.MathUtils.lerp(ax,bx,start), z1=THREE.MathUtils.lerp(az,bz,start);
+        const x2=THREE.MathUtils.lerp(ax,bx,end), z2=THREE.MathUtils.lerp(az,bz,end);
+        villageBox(scene,dark,.25,1.09,.25,x1,.54,z1);
+        villageBox(scene,snow,.32,.082,.32,x1,1.11,z1);
+        for(const y of [.38,.78]) span(scene,new THREE.Vector3(x1,y,z1),new THREE.Vector3(x2,y,z2),.14,.13,wood);
+        for(let light=1;light<=6;light++){
+          const t=light/7;
+          const x=THREE.MathUtils.lerp(x1,x2,t),z=THREE.MathUtils.lerp(z1,z2,t);
+          villagePart(scene,bulb,light===3?lit(0xff7056):warm,x,.70-.15*Math.sin(Math.PI*t),z);
+          if(light===3) villagePart(scene,bead,berry,x,.54,z);
+        }
+      }
+    }
+    const [x,z]=line[line.length-1];
+    villageBox(scene,dark,.25,1.09,.25,x,.54,z);
+    villageBox(scene,snow,.32,.082,.32,x,1.11,z);
+  }
+}
+
+export function iceRunMaterial() {
+  const material=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.25,metalness:.02,clearcoat:1,clearcoatRoughness:.18,side:THREE.DoubleSide,vertexColors:true});
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>",`#include <common>
+ attribute vec2 iceUv; varying vec2 vIce;`)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+ vIce=iceUv;`);
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>",`#include <common>
+        varying vec2 vIce;
+        float crystal(vec2 p){
+          float branches=0.0;
+          for(int i=0;i<6;i++){
+            float a=float(i)*1.047198;
+            vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*p;
+            float beam=1.0-smoothstep(.013,.035,abs(q.x));
+            float lengthMask=step(.0,q.y)*(1.0-smoothstep(.27,.34,q.y));
+            float twig=(1.0-smoothstep(.011,.033,abs(abs(q.x)-(q.y-.16)*.68)))
+              *step(.163,q.y)*step(q.y,.27);
+            branches=max(branches,max(beam*lengthMask,twig));
+          }
+          return branches;
+        }`)
+      .replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
+        float edge=pow(abs(vIce.x-.5)*2.0,3.4);
+        float bands=.5+.5*sin(vIce.y*49.0+1.3*cos(vIce.x*11.0));
+        float vein=pow(.5+.5*cos(vIce.x*92.0+sin(vIce.y*18.0)*2.2),8.0);
+        totalEmissiveRadiance+=vec3(.015,.14,.23)*(bands*.32+edge*.78+vein*.34);
+        vec2 units=vec2(vIce.x*2.0,vIce.y*8.0);
+        float turn=mod(floor(units.y)+floor(units.x),2.0);
+        vec2 facet=fract(units)-vec2(mix(.43,.60,turn),.52);
+        float frost=crystal(facet)*mix(.62,1.0,turn);
+        totalEmissiveRadiance+=vec3(.48,.84,1.0)*frost;
+      `);
+  };
+  return material;
+}
+
+
+export function buildMarketFestoon(scene:THREE.Scene) {
+  const edge=surface(0x244035), red=lit(0xff572f), golden=lit(0xffad3c);
+  const bulb=new THREE.SphereGeometry(.09,8,6);
+  const spans=[
+    [[-4.48,4.8,13.2],[4.48,4.8,13.2]],
+    [[-4.5,4.7,25],[4.5,4.7,25]],
+    [[-4.5,4.8,-19],[4.5,4.8,-19]],
+    [[-4.5,4.85,-29],[4.5,4.85,-29]],
+    [[-18.9,4.1,-.6],[-18.9,4.1,5.65]],
+    [[18.85,4.1,-.58],[18.85,4.1,5.58]],
+    [[-25.5,4.34,-.58],[-25.5,4.34,5.58]],
+    [[25.45,4.29,-.58],[25.45,4.29,5.56]],
+  ] as const;
+  for(const [a,b] of spans){
+    const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b);
+    const cable:THREE.Vector3[]=[];
+    for(let i=0;i<=26;i++){
+      const t=i/26;
+      const point=start.clone().lerp(end,t);
+      point.y-=.75*Math.sin(t*Math.PI);
+      cable.push(point);
+      villagePart(scene,bulb,i%6===1?red:golden,point.x,point.y-.07,point.z);
+    }
+    const curve=new THREE.CatmullRomCurve3(cable);
+    villagePart(scene,new THREE.TubeGeometry(curve,31,.031,5,false),edge,0,0,0);
+    for(const p of [start,end]){
+      villagePart(scene,new THREE.CylinderGeometry(.057,.092,p.y,8),timber,p.x,p.y*.5,p.z);
+      villagePart(scene,new THREE.SphereGeometry(.11,8,6),golden,p.x,p.y+.065,p.z);
+    }
+  }
 }

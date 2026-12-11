@@ -5,6 +5,7 @@ import MarketEntrance from "./market-entrance";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
 const MarketScene = lazy(()=>import("./market-scene"));
+import { EXTRA_STALLS } from "../lib/market-stalls";
 import { cabinName, type CabinId } from "../lib/market-cabins";
 const MarketCabin = lazy(()=>import("./market-cabins"));
 const MarketNoteBoard = lazy(()=>import("./market-note-board"));
@@ -32,6 +33,7 @@ const vendors = [
   { title: "香氛蜡烛铺", icon: "🕯️", description: "松针、橙皮和香草味的蜡烛把整条街都染上节日香气。" },
   { title: "雪花玻璃球", icon: "❄️", description: "轻轻摇晃玻璃球，一座小小的冬日城市就开始下雪。" },
   { title: "热栗子与坚果", icon: "🌰", description: "纸袋里装着刚烤好的栗子，暖暖的，适合边走边吃。" },
+  ...EXTRA_STALLS,
 ];
 
 const playlist = [
@@ -39,7 +41,7 @@ const playlist = [
   { title: "Deck the Halls", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Deck_the_Halls_(USAFB_Concert_Band)_-_abridged.ogg" },
   { title: "We Wish You a Merry Christmas", src: "https://commons.wikimedia.org/wiki/Special:Redirect/file/Anonimo_-_We_Wish_You_a_Merry_Christmas.ogg" },
 ];
-const prices = [7,12,5,9,8,6,15,5,11,8,10,5];
+const prices = [7,12,5,9,8,6,15,5,11,8,10,5,...EXTRA_STALLS.map(stall=>stall.price)];
 type Gift = { id: string; title: string; icon: string };
 const greetings = [
   "晚上好！我每年都来这里看点灯，树顶那颗星最漂亮。",
@@ -58,11 +60,11 @@ function portraitStyle(index: number) {
 }
 
 const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", "Snowbell", "Pinecone"];
-const vendorEnglish = ["Hot Cocoa & Cider","Handmade Gifts","Gingerbread Bakery","Winter Knits","Christmas Ornaments","Pretzels & Roasts","Toy Workshop","Candy Apples","Winter Storybooks","Pine Candles","Snow Globes","Roasted Chestnuts"];
-const descriptionEnglish = ["Fresh cocoa, cinnamon cider, and toasted marshmallows warm a winter walk.","Carved animals, knitted toys, and thoughtful little gifts, wrapped by hand.","Gingerbread people, candy canes, and cinnamon rolls fresh from the oven.","Plaid scarves, knitted caps, and mittens with tiny stitched stars.","Glass baubles, wooden stars, and silver bells for a tree keepsake.","Golden pretzels, roasted nuts, and steaming soup from the cabin.","Wooden horses, wind-up trains, and handmade toys fill the counter.","Candy-coated apples glow beneath the lanterns.","Stories of snowy kingdoms and reindeer await by the fireplace.","Pine, orange peel, and vanilla candles scent the winter lane.","Shake the globe and watch a tiny winter town fill with snow.","Warm paper bags of roasted chestnuts, perfect for a stroll."];
+const vendorEnglish = ["Hot Cocoa & Cider","Handmade Gifts","Gingerbread Bakery","Winter Knits","Christmas Ornaments","Pretzels & Roasts","Toy Workshop","Candy Apples","Winter Storybooks","Pine Candles","Snow Globes","Roasted Chestnuts",...EXTRA_STALLS.map(stall=>stall.en)];
+const descriptionEnglish = ["Fresh cocoa, cinnamon cider, and toasted marshmallows warm a winter walk.","Carved animals, knitted toys, and thoughtful little gifts, wrapped by hand.","Gingerbread people, candy canes, and cinnamon rolls fresh from the oven.","Plaid scarves, knitted caps, and mittens with tiny stitched stars.","Glass baubles, wooden stars, and silver bells for a tree keepsake.","Golden pretzels, roasted nuts, and steaming soup from the cabin.","Wooden horses, wind-up trains, and handmade toys fill the counter.","Candy-coated apples glow beneath the lanterns.","Stories of snowy kingdoms and reindeer await by the fireplace.","Pine, orange peel, and vanilla candles scent the winter lane.","Shake the globe and watch a tiny winter town fill with snow.","Warm paper bags of roasted chestnuts, perfect for a stroll.",...EXTRA_STALLS.map(stall=>stall.enDescription)];
 const translations = {
-  zh: { language:"EN", title:"圣诞树下的主广场", subtitle:"十二间小屋 · 冰场 · 冬夜音乐", move:"W A S D / 方向键移动 · 点击摊位逛逛", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 $5", slide:"滑下去 · 赚 $3", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
-  en: { language:"中文", title:"The square beneath the tree", subtitle:"12 cabins · skating rink · winter music", move:"W A S D / arrows to move · click a stall to browse", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
+  zh: { language:"EN", title:"圣诞树下的主广场", subtitle:"十八个摊位 · 滑雪与影院 · 冬夜音乐", move:"W A S D / 方向键移动 · 点击摊位逛逛", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 $5", slide:"滑下去 · 赚 $3", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
+  en: { language:"中文", title:"The square beneath the tree", subtitle:"18 stalls · skiing and cinema · winter music", move:"W A S D / arrows to move · click a stall to browse", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
 };
 
 function safeNickname(value: string) {

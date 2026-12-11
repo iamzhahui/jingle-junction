@@ -87,7 +87,7 @@
 .cabin-story { display:flex; align-items:center; gap:10px; }
 .cabin-error { color:#ffbfab!important; margin:12px 0 0; }
 .cinema-screen {
-  position:absolute; left:25%; width:50%; top:19%; height:40%; overflow:hidden;
+  position:absolute; left:25.5%; width:49.1%; top:19.45%; height:38.7%; overflow:hidden;
   display:grid; place-items:center; background:#161322; box-shadow:0 0 16px #ffe9bb35;
 }
 .cinema-screen video { display:block; width:100%; height:100%; min-height:0; object-fit:contain; background:#080910; }

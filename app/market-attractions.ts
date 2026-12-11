@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { gabledRoof, villageBox, winterGarland } from "./market-village";
+import { WHEEL_X, WHEEL_Z, WHEEL_BOARD_Z } from "./market-landmarks";
 import { CABIN_COUNT } from "../lib/ferris-wheel";
 
 const TAU = Math.PI * 2;
@@ -234,8 +235,6 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
   }
 }
 
-export const WHEEL_Z = -32;
-export const WHEEL_BOARD_Z = -27.3;
 const WHEEL_HUB = 7.17;
 const WHEEL_RADIUS = 5.68;
 
@@ -243,7 +242,7 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const brass = brassMaterial();
   const warmLight = warmMaterial();
   const wheel = new THREE.Group();
-  wheel.position.z = WHEEL_Z;
+  wheel.position.set(WHEEL_X,0,WHEEL_Z);
   scene.add(wheel);
   const steel = new THREE.MeshStandardMaterial({ color: 0xb41932, metalness: .35, roughness: .3 });
   const roof = new THREE.MeshStandardMaterial({ color: 0xe6504d, metalness: .16, roughness: .35 });
@@ -362,7 +361,7 @@ export const SKI_START_Z = -14;
 export const SKI_END_Z = 18;
 export function skiCenter(z: number) {
   const t = THREE.MathUtils.clamp((z - SKI_START_Z) / (SKI_END_Z - SKI_START_Z), 0, 1);
-  return 31.8 + Math.sin(t * Math.PI) * 2.4;
+  return 39.5 + Math.sin(t * Math.PI) * 3.8;
 }
 
 export function skiHeight(z: number) {
@@ -371,22 +370,29 @@ export function skiHeight(z: number) {
   return 13.1 * (1 - THREE.MathUtils.smoothstep(landing, 0, 1)) + .035 * (1 - t);
 }
 
-const SKI_TERRAIN_START = -22;
-const SKI_TERRAIN_END = 21;
+const SKI_TERRAIN_START = -30;
+const SKI_TERRAIN_END = 27;
+const SKI_SHOULDER = 20.4;
 
 export function skiTerrainHeight(x: number, z: number) {
   const offset = x - skiCenter(z);
-  const side = 1 - THREE.MathUtils.smoothstep(Math.abs(offset), 2.25, 11.5);
+  const side = 1 - THREE.MathUtils.smoothstep(Math.abs(offset),2.25,SKI_SHOULDER);
   const north = THREE.MathUtils.smoothstep(z, SKI_TERRAIN_START, SKI_START_Z - 1);
   const south = 1 - THREE.MathUtils.smoothstep(z, SKI_END_Z, SKI_TERRAIN_END);
   const shoulder = THREE.MathUtils.smoothstep(Math.abs(offset), 2.25, 6);
   const ridge = (1.43 * Math.sin(z * .32 + offset * .58) + .61 * Math.cos(z * .72 - offset * .31)) * shoulder;
-  return Math.max(0, (skiHeight(z) + ridge) * side * north * south);
+  const foothill=shoulder*(1.1+.76*Math.cos(z*.29+offset*.58));
+  return Math.max(0,(skiHeight(z)+(ridge+foothill)*THREE.MathUtils.smoothstep(SKI_END_Z-z,-2.6,1.7))*side*north*south);
+}
+
+export function isNearSkiRun(x: number, z: number) {
+  return z >= SKI_TERRAIN_START - 2 && z <= SKI_TERRAIN_END
+    && (skiTerrainHeight(x,z) > .2 || Math.abs(x-skiCenter(z)) < (z>0 ? 11 : 8));
 }
 
 export function buildSkiHill(scene: THREE.Scene) {
   const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
-  const rows = 86, columns = 46;
+  const rows = 82, columns = 56;
   const powder = new THREE.Color(0xe5f2fa);
   const track = new THREE.Color(0xb4d9ec);
   const ridgeShadow = new THREE.Color(0x8ba7c9);
@@ -394,7 +400,7 @@ export function buildSkiHill(scene: THREE.Scene) {
   for (let row = 0; row <= rows; row++) {
     const z = THREE.MathUtils.lerp(SKI_TERRAIN_START, SKI_TERRAIN_END, row / rows);
     for (let column = 0; column <= columns; column++) {
-      const offset = THREE.MathUtils.lerp(-11.5, 11.5, column / columns);
+      const offset = THREE.MathUtils.lerp(-SKI_SHOULDER,SKI_SHOULDER,column/columns);
       const x = skiCenter(z) + offset;
       vertices.push(x, skiTerrainHeight(x, z) - .012, z);
       shaded.copy(powder).lerp(track, (1 - THREE.MathUtils.smoothstep(Math.abs(offset), 1.8, 2.35)) * .8);
@@ -417,8 +423,14 @@ export function buildSkiHill(scene: THREE.Scene) {
   hill.receiveShadow = true;
 
   const lodge = new THREE.Group();
-  const summitZ = SKI_START_Z - 3.1;
-  lodge.position.set(skiCenter(summitZ),skiTerrainHeight(skiCenter(summitZ),summitZ),summitZ);
+  const summitZ = SKI_START_Z - 2.1;
+  const summitX = skiCenter(summitZ)+3.1;
+  const summitY = skiHeight(SKI_START_Z)+.16;
+  lodge.position.set(summitX,summitY,summitZ);
+  const baseY = skiTerrainHeight(summitX,summitZ);
+  villageBox(scene,new THREE.MeshStandardMaterial({color:0xbecce4}),4.45,Math.max(.3,summitY-baseY+.45),3.25,summitX,(summitY+baseY-.45)/2,summitZ);
+  lodge.scale.setScalar(1.26);
+  lodge.rotation.y=-.16;
   const lodgeWall = new THREE.MeshStandardMaterial({color:0x794b35, roughness:.86});
   const lodgeTrim = new THREE.MeshStandardMaterial({color:0x462a25, roughness:.9});
   const windowLight = warmMaterial();
@@ -447,13 +459,13 @@ export function buildSkiHill(scene: THREE.Scene) {
   }
 }
 
-const showAim = new THREE.Vector3(0,11.8,WHEEL_Z-2);
+const showAim = new THREE.Vector3(WHEEL_X,11.8,WHEEL_Z-2);
 const showDirection = new THREE.Vector3(.25,.045,1).normalize();
 const showRight = new THREE.Vector3(0,1,0).cross(showDirection).normalize();
 const showUp = showDirection.clone().cross(showRight);
 const showLanes = [-19,-10,0,10,19];
-const showSkyZ=-55;
-const showSkyX=(z:number)=>(z-showAim.z)*showDirection.x/showDirection.z;
+const showSkyZ=WHEEL_Z-14;
+const showSkyX=(z:number)=>showAim.x+(z-showAim.z)*showDirection.x/showDirection.z;
 
 function fireworksStage(aspect: number) {
   const portrait = THREE.MathUtils.smoothstep(aspect,.42,1.15);
@@ -474,7 +486,7 @@ export function frameWheelShow(aspect: number, verticalFov: number) {
       depth+Math.abs(point.dot(showUp))/(halfHeight*safeY));
   };
   for (const x of [-6.65,6.65]) for (const y of [0,WHEEL_HUB+WHEEL_RADIUS+.45]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
-    fit(x,y,z,.87,.73);
+    fit(WHEEL_X+x,y,z,.87,.73);
   }
   // Fit the spherical burst envelope against the frustum planes. A crown cannot
   // reach its maximum height, width and forward extent at the same point.
@@ -525,7 +537,7 @@ export function buildFireworks(scene: THREE.Scene, pixelRatio: number) {
         const z=showSkyZ-(seed%3)*2.2;
         origin.set(showSkyX(z)+showLanes[lane]*stage.width,17.7+(lane%3)*2.25+(seed%3)*.7,z);
       } else {
-        origin.set(Math.sin(seed * 1.73) * 25, 22 + (seed % 8) * 1.49, -42 - (seed % 4) * 1.8);
+        origin.set(Math.sin(seed * 1.73) * 31, 24 + (seed % 8) * 1.65, WHEEL_Z - 5 - (seed % 4) * 1.8);
       }
       const color = patterns[(seed + b) % patterns.length];
       const launch = .74;

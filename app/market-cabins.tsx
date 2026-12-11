@@ -10,7 +10,7 @@ type CabinProps = {
   cabin: CabinId; language: MarketLanguage; avatar: AvatarId; room: string; guest: string;
   wallet: number; onClose: () => void; checkout: Checkout;
 };
-const pictures = {vintage:"vintage",workshop:"postcards",reading:"library"} as const;
+const pictures = {vintage:"vintage",workshop:"postcards",reading:"library",bakery:"bakery",toyshop:"toyshop"} as const;
 const tables = [{x:20,y:72},{x:57,y:46},{x:88,y:59}];
 const meals = {
   chinese: [
@@ -26,6 +26,16 @@ const keepsakes = [
   { zh:"古铜圣诞铃", en:"Vintage brass bell", price:8, icon:"🔔", tint:"honey" },
   { zh:"雪夜音乐盒", en:"Snowy night music box", price:12, icon:"🎠", tint:"rose" },
   { zh:"手绘玻璃球", en:"Hand-painted snow globe", price:10, icon:"❄", tint:"blue" },
+];
+const bakeryGoods=[
+  {zh:"姜饼礼盒",en:"Gingerbread gift box",price:6,icon:"🍪",tint:"honey"},
+  {zh:"莓果酥饼",en:"Berry shortbread",price:5,icon:"🍓",tint:"rose"},
+  {zh:"肉桂卷",en:"Cinnamon roll",price:6,icon:"🥨",tint:"honey"},
+];
+const toyGoods=[
+  {zh:"红色木火车",en:"Scarlet wooden train",price:12,icon:"🚂",tint:"rose"},
+  {zh:"金色星星灯",en:"Golden star lantern",price:9,icon:"⭐",tint:"honey"},
+  {zh:"铃铛摇马",en:"Jingle rocking horse",price:11,icon:"🎠",tint:"blue"},
 ];
 const letters = [
   { zh:"红丝带", en:"Red ribbon", tint:"rose", icon:"🎁" },
@@ -106,11 +116,11 @@ function Restaurant({ zh, avatar, buy }: { zh:boolean; avatar:AvatarId; buy:Chec
   </>;
 }
 
-function Vintage({ zh, buy }: { zh:boolean; buy:Checkout }) {
+function GiftShop({ zh,buy,goods,title }: { zh:boolean;buy:Checkout;goods:typeof keepsakes;title:string }) {
   const [last,setLast]=useState("");
   return <div className="cabin-interaction">
-    <h3>{zh?"从旧物架上挑一件圣诞礼物":"Choose a Christmas keepsake"}</h3>
-    <div className="cabin-products">{keepsakes.map(item=><article key={item.en} data-tint={item.tint}>
+    <h3>{title}</h3>
+    <div className="cabin-products">{goods.map(item=><article key={item.en} data-tint={item.tint}>
       <span className="cabin-product-icon" aria-hidden="true">{item.icon}</span>
       <h4>{zh?item.zh:item.en}</h4>
       <button className="cabin-secondary" onClick={()=>{const name=zh?item.zh:item.en;if(buy(name,item.icon,item.price,true))setLast(name);}}>
@@ -219,7 +229,7 @@ function Cinema({ zh, room, guest, avatar }: { zh:boolean; room:string; guest:st
 
   const seated=state?.seat!==null && state?.seat!==undefined;
   return <>
-    <div className="cabin-interior cinema-room"><img src="/cabins/cinema.webp" alt="" />
+    <div className="cabin-interior cinema-room"><img src="/cabins/cinema-audience.webp" alt={zh?"四位观众坐在红色座椅上看向银幕":"Four guests sit in red cinema seats facing the screen"} />
     <div className="cinema-screen">
       {seated&&watching ? <video key={state?.seat} aria-label={zh?"雪夜的一盏灯":"A Light in the Snow"} autoPlay muted loop playsInline controls preload="metadata" poster="/cabins/snowlight-poster.webp" src="/cabins/snowlight.mp4" onError={()=>setMessage("video")} />
         : <div className="cinema-title-card"><span>{zh?"原创圣诞动画短片":"ORIGINAL CHRISTMAS SHORT"}</span><strong>{zh?"雪夜的一盏灯":"A Light in the Snow"}</strong></div>}
@@ -275,7 +285,9 @@ export default function MarketCabin({ cabin, language, avatar, room, guest, wall
           : cabin==="restaurant" ? <Restaurant zh={zh} avatar={avatar} buy={buy} /> : <>
         <div className="cabin-interior"><img src={`/cabins/${pictures[cabin]}.webp`} alt="" /></div>
         <div className="cabin-controls">
-          {cabin==="vintage" && <Vintage zh={zh} buy={buy} />}
+          {cabin==="vintage" && <GiftShop zh={zh} buy={buy} goods={keepsakes} title={zh?"从旧物架上挑一件圣诞礼物":"Choose a Christmas keepsake"} />}
+          {cabin==="bakery" && <GiftShop zh={zh} buy={buy} goods={bakeryGoods} title={zh?"带一份烤炉刚出炉的点心":"Pick something fresh from the oven"} />}
+          {cabin==="toyshop" && <GiftShop zh={zh} buy={buy} goods={toyGoods} title={zh?"选一件木玩具或星星灯":"Choose a wooden toy or star lantern"} />}
           {cabin==="workshop" && <Workshop zh={zh} buy={buy} />}
           {cabin==="reading" && <Reading zh={zh} avatar={avatar} />}
         </div></>}
