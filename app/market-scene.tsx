@@ -1049,7 +1049,7 @@ export default function MarketScene({
         poseAvatar(actor,0,dt,activity);
       }
       stairVisitors.forEach((actor,i)=>{
-        const phase=(((now-demoStart)/1000+i*5.3)%18)/18;
+        const phase=((Math.max(0,now-demoStart)/1000+i*5.3)%18)/18;
         stairs.getPointAt(Math.min(1,phase*1.065),stairPoint);
         actor.position.copy(snowmanSlide.localToWorld(stairPoint));
         stairs.getTangentAt(Math.min(1,phase*1.065),stairDirection);
