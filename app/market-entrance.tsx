@@ -1,6 +1,9 @@
 "use client";
 
+import TicketTools from "./ticket-tools";
+
 import { useEffect, useState, type CSSProperties } from "react";
+import {traits} from "./town";
 import type { AvatarId } from "./market-scene";
 import type { MarketLanguage } from "../lib/market-cabins";
 
@@ -14,6 +17,7 @@ type EntranceProps = {
   onName: (name: string) => void;
   onLanguage: () => void;
   onRandomName: () => void;
+  ready: boolean;
   onEnter: () => void;
 };
 
@@ -81,34 +85,34 @@ function WinterDecor() {
   </div>;
 }
 
-export default function MarketEntrance({ language, avatar, choices, nickname, onAvatar, onName, onLanguage, onRandomName, onEnter }: EntranceProps) {
+export default function MarketEntrance({ language, avatar, choices, nickname, onAvatar, onName, onLanguage, onRandomName, ready, onEnter }: EntranceProps) {
   const zh = language === "zh";
   return <div className="market-entrance">
     <WinterDecor />
     <header className="entrance-header">
       <span className="entrance-brand"><span aria-hidden="true">✦</span> Jingle Junction</span>
-      <button type="button" className="entrance-language" onClick={onLanguage} aria-label={zh ? "Switch to English" : "切换到中文"}>{zh ? "English" : "中文"}</button>
+      <div className="entrance-actions"><button type="button" className="entrance-language" onClick={onLanguage} aria-label={zh ? "Switch to English" : "切换到中文"}>{zh ? "English" : "中文"}</button><TicketTools/></div>
     </header>
     <div className="entrance-content">
       <section className="entrance-intro" aria-labelledby="entrance-title">
-        <p className="entrance-kicker">{zh ? "一场冬夜里的在线集市" : "An online winter market"}</p>
-        <h1 id="entrance-title">{zh ? "雪落下的时候，" : "When snow falls,"}<br /><em>{zh ? "来集市碰个面。" : "meet at the market."}</em></h1>
-        <p className="entrance-description">{zh ? "选一个节日角色，和朋友一起逛亮着灯的小摊、交换礼物，去摩天轮下看烟花。" : "Pick a holiday character and meet your friends for lantern-lit stalls, little gifts, and fireworks above the Ferris wheel."}</p>
+        <p className="entrance-kicker">{zh ? "雪松镇　/　冬至灯会" : "An online winter market"}</p>
+        <h1 id="entrance-title">{zh ? "今夜，" : "When snow falls,"}<br /><em>{zh ? "点亮雪松镇。" : "meet at the market."}</em></h1>
+        <p className="entrance-description">{zh ? "从南门的圣诞市集出发，捧杯热可可逛到树下。再去坐一趟冰峰飞车，从雪山上看整座小镇。" : "Pick a holiday character and meet your friends for lantern-lit stalls, little gifts, and fireworks above the Ferris wheel."}</p>
         <ChristmasClock zh={zh} />
       </section>
       <section className="entrance-ticket" aria-labelledby="ticket-title">
         <div className="entrance-ticket-heading">
-          <div><p className="entrance-ticket-kind">{zh ? "冬夜入场券" : "Winter market ticket"}</p>
-            <h2 id="ticket-title">{zh ? "今晚，你想扮成谁？" : "Who will you be tonight?"}</h2></div>
+          <div><p className="entrance-ticket-kind">{zh ? "雪松镇 · 居民证" : "Winter market ticket"}</p>
+            <h2 id="ticket-title">{zh ? "选一位冬日旅伴" : "Who will you be tonight?"}</h2></div>
           <span className="entrance-ticket-stamp" aria-hidden="true">✶</span>
         </div>
         <form onSubmit={event => { event.preventDefault(); onEnter(); }}>
-          <fieldset className="entrance-characters">
+          <fieldset disabled={!ready} className="entrance-characters">
             <legend>{zh ? "选择角色" : "Choose your character"}</legend>
             <div className="entrance-character-grid">
               {choices.map(choice => <label key={choice.id} className="entrance-character">
                 <input type="radio" name="market-character" value={choice.id} checked={avatar === choice.id} onChange={() => onAvatar(choice.id)} />
-                <img src={`/entrance/${choice.id}.webp`} alt="" width={240} height={300} draggable={false} />
+                <img src={`/cinema/cast/${choice.id}.png`} alt="" width={240} height={300} draggable={false} />
                 <span>{zh ? choice.subtitle : choice.title}</span>
               </label>)}
             </div>
@@ -119,8 +123,8 @@ export default function MarketEntrance({ language, avatar, choices, nickname, on
               maxLength={12} autoComplete="nickname" aria-describedby="entrance-name-hint" />
             <button type="button" className="entrance-random" onClick={onRandomName}>{zh ? "换一个" : "Surprise me"}</button>
           </div>
-          <p className="entrance-name-hint" id="entrance-name-hint">{zh ? "同房间的朋友会看到这个昵称。" : "Friends in your room will see this name."}</p>
-          <button type="submit" className="entrance-enter">{zh ? "进入集市" : "Enter the market"}</button>
+          <p className="entrance-name-hint" id="entrance-name-hint">{zh ? traits[avatar] : "Friends in your room will see this name."}</p>
+          <button type="submit" className="entrance-enter" disabled={!ready}>{zh ? "进入集市" : "Enter the market"}</button>
         </form>
       </section>
     </div>

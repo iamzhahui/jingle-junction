@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { gabledRoof, villageBox, winterGarland } from "./market-village";
 import { WHEEL_X, WHEEL_Z, WHEEL_BOARD_Z } from "./market-landmarks";
+import { installGondolas } from "./gondola";
 import { CABIN_COUNT } from "../lib/ferris-wheel";
 
 const TAU = Math.PI * 2;
@@ -235,17 +236,15 @@ export function buildChristmasTree(scene: THREE.Scene, pixelRatio: number) {
   }
 }
 
-const WHEEL_HUB = 7.17;
-const WHEEL_RADIUS = 5.68;
+const WHEEL_HUB = 10.88;
+const WHEEL_RADIUS = 8.16;
 
 export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
-  const brass = brassMaterial();
   const warmLight = warmMaterial();
   const wheel = new THREE.Group();
   wheel.position.set(WHEEL_X,0,WHEEL_Z);
   scene.add(wheel);
   const steel = new THREE.MeshStandardMaterial({ color: 0xb41932, metalness: .35, roughness: .3 });
-  const roof = new THREE.MeshStandardMaterial({ color: 0xe6504d, metalness: .16, roughness: .35 });
   const platform = new THREE.MeshStandardMaterial({ color: 0x48576a, roughness: .62 });
   const beam = (parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, width: number, material: THREE.Material) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(width, width, a.distanceTo(b), 8), material);
@@ -255,14 +254,17 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   };
   placed(wheel, new THREE.BoxGeometry(13, .24, 5.2), platform, 0, .10, .55);
   placed(wheel, new THREE.BoxGeometry(3.2, .16, 2), steel, 0, .07, 3.65);
+  // Cantilever the spindle from the rear truss. No support crosses the
+  // swept cylinders of the axles at the two lower quadrants.
   for (const side of [-1, 1]) {
-    for (const depth of [-1.15, 1.15]) {
-      beam(wheel, new THREE.Vector3(side * 4.48, .21, depth), new THREE.Vector3(0, WHEEL_HUB, depth), .16, steel);
+    placed(wheel,new THREE.BoxGeometry(1.02,.43,1.63),platform,side*4.48,.185,-2.32);
+    for(const depth of [-2.85,-2.02]) {
+      beam(wheel, new THREE.Vector3(side * 4.48, .21, depth), new THREE.Vector3(0, WHEEL_HUB, -2.02), .19, steel);
     }
   }
-  placed(wheel, new THREE.CylinderGeometry(.54, .54, 2.7, 20), steel, 0, WHEEL_HUB, 0).rotation.x = Math.PI / 2;
+  placed(wheel, new THREE.CylinderGeometry(.54, .54, 2.32, 20), steel, 0, WHEEL_HUB, -1.21).rotation.x = Math.PI / 2;
   const rotor = new THREE.Group();
-  rotor.position.y = WHEEL_HUB;
+  rotor.position.set(0,WHEEL_HUB,-1.12);
   wheel.add(rotor);
   const rimGlows: THREE.Vector3[] = [];
   const spokes: THREE.BufferGeometry[] = [];
@@ -274,8 +276,8 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
       const a = TAU * i / 100;
       rimGlows.push(new THREE.Vector3(Math.sin(a) * WHEEL_RADIUS, -Math.cos(a) * WHEEL_RADIUS, depth + .105));
     }
-    for (let i = 0; i < 15; i++) {
-      const angle = TAU * i / 15;
+    for (let i = 0; i < CABIN_COUNT; i++) {
+      const angle = TAU * i / CABIN_COUNT;
       spoke.position.set(Math.sin(angle)*WHEEL_RADIUS/2,-Math.cos(angle)*WHEEL_RADIUS/2,depth);
       spoke.rotation.z=angle+Math.PI;
       spoke.updateMatrix();
@@ -285,46 +287,16 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   const spokeGeometry=mergeGeometries(spokes);
   if(spokeGeometry)placed(rotor,spokeGeometry,steel,0,0,0);
   spokes.forEach(geometry=>geometry.dispose());
-  for(let i=0;i<15;i++){
-    const angle=TAU*i/15;
+  for(let i=0;i<CABIN_COUNT;i++){
+    const angle=TAU*i/CABIN_COUNT;
     for(let j=1;j<12;j++){
       const r=.8+j*(WHEEL_RADIUS-.89)/12;
       rimGlows.push(new THREE.Vector3(Math.sin(angle)*r,-Math.cos(angle)*r,.563));
     }
   }
   drawGlows(rotor, rimGlows, 535, pixelRatio);
-  placed(rotor, new THREE.TorusGeometry(.58, .044, 8, 32), warmLight, 0, 0, 1.38);
-  const cabinWidth = 1.04;
-  const structureParts=[
-    new THREE.BoxGeometry(cabinWidth,.16,.84).translate(0,-1,0),
-    new THREE.BoxGeometry(.89,.08,.06).translate(0,-.75,.37),
-  ];
-  const columnParts=[-.44,.44].flatMap(x=>[-.35,.35].map(z=>new THREE.BoxGeometry(.056,.81,.056).translate(x,-.54,z)));
-  const structure=mergeGeometries(structureParts)!;
-  const columns=mergeGeometries(columnParts)!;
-  [...structureParts,...columnParts].forEach(geometry=>geometry.dispose());
-  const glass = new THREE.MeshStandardMaterial({ color: 0xffbe72, emissive:0xd75c21,emissiveIntensity:.53,transparent: true, opacity: .43, depthWrite: false });
-  const lampColors=[new THREE.Color(0xffe0a0),new THREE.Color(0xff603a)];
-  const parts: [THREE.BufferGeometry,THREE.Material][] = [
-    [structure,steel],
-    [columns,brass],
-    [new THREE.CylinderGeometry(.49,.66,.26,8).scale(1,1,.77).translate(0,-.08,0),roof],
-    [new THREE.BoxGeometry(cabinWidth-.09,.57,.025).translate(0,-.55,-.36),glass],
-    [new THREE.SphereGeometry(.083,10,8).translate(0,-.14,.43),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false})],
-  ];
-  const cabinMeshes=parts.map(([geometry,material])=>{
-    const mesh=new THREE.InstancedMesh(geometry,material,CABIN_COUNT);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,WHEEL_HUB,0),WHEEL_RADIUS+1.3);
-    wheel.add(mesh);
-    return mesh;
-  });
-  const lamps=cabinMeshes[cabinMeshes.length-1];
-  for(let i=0;i<CABIN_COUNT;i++)lamps.setColorAt(i,lampColors[0]);
-  const cabins=Array.from({length:CABIN_COUNT},()=>new THREE.Vector3());
-  const pose=new THREE.Matrix4();
-  let priorAngle=NaN;
-  let priorOccupied=-1;
+  placed(rotor, new THREE.TorusGeometry(.58, .044, 8, 32), warmLight, 0, 0, 1.08);
+  const gondolas=installGondolas(wheel,WHEEL_HUB,WHEEL_RADIUS);
   const light = new THREE.PointLight(0xfda553, 27, 12, 2);
   light.position.set(0, 3, 1.6);
   wheel.add(light);
@@ -332,28 +304,10 @@ export function buildFerrisWheel(scene: THREE.Scene, pixelRatio: number) {
   return {
     object:wheel,
     update(angle: number, occupied: number[]) {
-      if(angle!==priorAngle){
-        priorAngle=angle;
-        rotor.rotation.z=angle;
-        cabins.forEach((cabin,i)=>{
-          const phase=angle+i*TAU/CABIN_COUNT;
-          cabin.set(Math.sin(phase)*WHEEL_RADIUS,WHEEL_HUB-Math.cos(phase)*WHEEL_RADIUS,0);
-          pose.makeTranslation(cabin.x,cabin.y,cabin.z);
-          cabinMeshes.forEach(mesh=>mesh.setMatrixAt(i,pose));
-        });
-        cabinMeshes.forEach(mesh=>{mesh.instanceMatrix.needsUpdate=true;});
-      }
-      const mask=occupied.reduce((flags,i)=>flags|1<<i,0);
-      if(priorOccupied!==mask){
-        priorOccupied=mask;
-        for(let i=0;i<CABIN_COUNT;i++)lamps.setColorAt(i,lampColors[Number(Boolean(mask&(1<<i)))]);
-        lamps.instanceColor!.needsUpdate=true;
-      }
+      rotor.rotation.z=angle;
+      gondolas.update(angle,occupied);
     },
-    passenger(seat: number, target: THREE.Vector3) {
-      target.copy(cabins[seat]).add(wheel.position);
-      target.y -= .89;
-    },
+    passenger:gondolas.passenger,
   };
 }
 
@@ -485,7 +439,7 @@ export function frameWheelShow(aspect: number, verticalFov: number) {
       depth+Math.abs(point.dot(showRight))/(halfHeight*aspect*safeX),
       depth+Math.abs(point.dot(showUp))/(halfHeight*safeY));
   };
-  for (const x of [-6.65,6.65]) for (const y of [0,WHEEL_HUB+WHEEL_RADIUS+.45]) for (const z of [WHEEL_Z-2.1,WHEEL_BOARD_Z+.4]) {
+  for (const x of [-WHEEL_RADIUS-1.08,WHEEL_RADIUS+1.08]) for (const y of [0,WHEEL_HUB+WHEEL_RADIUS+.45]) for (const z of [WHEEL_Z-3.16,WHEEL_BOARD_Z+.4]) {
     fit(WHEEL_X+x,y,z,.87,.73);
   }
   // Fit the spherical burst envelope against the frustum planes. A crown cannot

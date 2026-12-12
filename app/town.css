@@ -1,0 +1,272 @@
+.market-shell{font-family:"PingFang SC",system-ui,sans-serif}
+.market-shell button{cursor:pointer}
+.market-shell .topbar{justify-content:flex-end;left:auto;right:22px;top:22px}
+.market-shell .hud-pill{width:auto;font:500 13px "PingFang SC",sans-serif;color:#fff3d5}
+.market-shell .toast{bottom:136px;z-index:33;pointer-events:none}
+.market-shell .nearby-action{bottom:74px;z-index:8}
+.market-shell .chat-toggle{right:22px;bottom:16px}
+.town-panel {background:#0b1a2bea;color:#fff4e0;border:1px solid #f2d5a05c;box-shadow:0 10px 34px #0003;backdrop-filter:blur(14px)}
+.town-tools,.task-pin{position:absolute;left:22px;display:flex;align-items:center;z-index:6}
+.town-tools{bottom:16px;gap:4px}
+.task-pin{top:22px;padding:0 6px;gap:10px}
+.task-pin,.room-title,.task-pin button,.room-title button{color:#fff6e6;text-shadow:0 1px 3px #0a101cf0,0 0 6px #0a101cbf}
+.town-tools button,.task-pin button,.town-panel button{background:none;color:inherit;border:0;font:inherit}
+.town-tools button{font-size:13px;padding:9px 8px}
+.task-pin button{text-align:left;padding:0}
+.task-pin button:first-child{display:grid;gap:5px}
+.task-pin small,.town-panel small{font:600 10px Georgia;letter-spacing:.15em;color:#f7ca83}
+.task-pin b{font-size:18px;font-family:"Songti SC",serif;letter-spacing:1px}
+.task-pin span{font-size:12px;color:#e3e4e7}
+.task-pin .fast{font-size:12px;font-weight:600;color:#ffe0a7;padding:10px 6px}
+.town-tools button:hover,.task-pin button:hover,.town-panel button:hover{color:#ffc764}
+.town-shade{position:absolute;inset:0;display:grid;place-items:center;background:#020c1c66;z-index:27}
+.town-panel{width:min(430px,94vw);padding:30px;max-height:85dvh;overflow:auto;border-radius:22px;position:relative}
+.town-panel h2{font:700 28px/1.3 "Songti SC",serif;margin:14px 0}
+.town-panel h3{font-size:17px;margin:19px 0 6px}
+.town-panel p{font-size:14px;line-height:1.8;color:#d4dce4;margin:7px 0 15px}
+.town-panel progress{width:100%;accent-color:#f1ba68;height:8px}
+.town-panel .town-x{position:absolute;right:14px;top:10px;font-size:24px;padding:4px 10px}
+.town-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.town-grid button,.town-panel .outfit{padding:13px 12px;border-radius:12px;background:#fff1;font-size:14px;text-align:left;display:flex;align-items:center;gap:8px}
+.town-panel .outfit{width:100%;margin-top:9px}
+.town-panel .outfit:disabled{opacity:.52;cursor:default}
+.outfit span{width:21px;height:21px;border-radius:50%;border:1px solid #fff6}
+.town-panel i{font-size:12px;margin-left:auto;color:#f2ca86;font-style:normal}
+.town-talk{display:flex;align-items:center;gap:18px;margin:15px 0}
+.town-talk img{width:31%;border-radius:15px}
+.town-panel button.go,.gift-row button.eat{background:#f7ce8d;color:#201808;font-weight:650;padding:12px 17px;width:100%;border:0;border-radius:26px}
+.town-panel button.go:hover{background:#ffe3b4}
+.gift-row button.eat{width:auto;flex:none;padding:7px 10px}
+.game-dialogue .vendor-action.hot{background:#21594c;color:white;margin-right:8px}
+.market-shell .scene-vignette{background:radial-gradient(ellipse at center,transparent 54%,#09163136 100%);pointer-events:none}
+.market-shell:has(.town-shade,.vendor-backdrop,.game-dialogue) .task-pin{display:none}
+@media(max-width:900px){
+.market-shell .topbar{right:10px;top:10px;left:10px}
+.market-shell .hud-actions{gap:5px;flex-wrap:wrap}
+.market-shell .hud-pill{font-size:11px;height:32px;padding:0 9px}
+.market-shell .hud-actions div.hud-pill{display:none}
+.market-shell .icon-button{width:32px;height:32px;font-size:14px}
+.task-pin{top:53px;left:10px;padding:0 5px;gap:8px}
+.task-pin button:first-child{gap:1px}
+.task-pin b{font-size:15px}
+.task-pin span{font-size:11px}
+.task-pin .fast{padding:7px}
+.town-tools{left:10px;bottom:max(12px,env(safe-area-inset-bottom))}
+.town-tools button{padding:8px 10px;font-size:13px}
+.market-shell .chat-toggle{right:10px;bottom:max(12px,env(safe-area-inset-bottom));font-size:11px}
+.market-shell .mobile-stick{bottom:120px;right:12px}
+.market-shell .nearby-action{left:10px;transform:none;bottom:122px;max-width:61vw;padding:6px;font-size:12px}
+.market-shell .nearby-action button{padding:9px;white-space:nowrap}
+.town-panel{padding:23px}
+.town-grid button{font-size:12px}
+}
+.market-shell[data-photo] > :not(.market-canvas,.scene-vignette){display:none}
+.market-shell .hud-actions .icon-button:disabled{opacity:.45}
+.market-shell .market-entrance{padding-bottom:65px}
+.market-shell .entrance-intro h1{text-shadow:0 3px 24px #0007}
+.market-shell .entrance-description{color:#fff0d4;font-weight:500}
+.market-shell .entrance-ticket{box-shadow:0 20px 80px #03101c55}
+.market-shell .entrance-enter{background:#72202a}
+.market-shell .entrance-enter:hover{background:#8c2b36}
+@media(max-width:760px){.market-shell .entrance-content{padding-bottom:100px}.market-shell .entrance-ticket{padding:21px}}
+@media(max-width:900px){
+.market-shell .topbar .hud-actions{display:flex!important;justify-content:flex-end;width:auto!important;gap:4px!important}
+.market-shell .topbar .hud-actions .icon-button{width:32px;min-width:28px;height:32px;font-size:13px}
+.market-shell .topbar .hud-actions .hud-pill{height:32px;width:auto;white-space:nowrap}
+.market-shell .hud-actions div.hud-pill{display:none!important}
+}
+.market-shell .market-entrance,.market-shell .scene-loading{
+ background:linear-gradient(90deg,#040f20d9 0%,#09182960 57%,#120f1e3d),linear-gradient(0deg,#040b19a8,transparent 40%),url('/cinema/winter.jpg') center/cover no-repeat #182135;
+}
+.market-shell .entrance-lights,.market-shell .entrance-moon{display:none}
+
+.market-shell .entrance-content{padding-top:4vh;padding-bottom:4vh}
+.market-shell .entrance-description{max-width:380px;text-shadow:0 2px 6px #03070c}
+.market-shell .entrance-countdown{background:#0c192880;border:1px solid #f9dca73d;padding:15px 17px;border-radius:12px;backdrop-filter:blur(8px)}
+@media(max-width:860px){
+ .market-shell .entrance-content{gap:18px;padding-top:10px;padding-bottom:30px}
+ .market-shell .entrance-intro h1 br,.market-shell .entrance-countdown{display:none}
+ .market-shell .entrance-intro h1{font-size:clamp(26px,7vw,36px)}
+ .market-shell .entrance-description{font-size:13px;margin-top:8px}
+ .market-shell .entrance-header{min-height:52px}
+ .market-shell .entry-kicker{margin-bottom:7px}
+ .market-shell .entrance-character img{height:61px}
+ .market-shell .entrance-character{min-height:78px}
+ .market-shell .entrance-ticket{padding:19px}
+ .market-shell .entrance-enter{min-height:42px;margin-top:10px}
+ .market-shell .entrance-language{min-height:32px}
+}
+.town-panel .clue{font-size:13px;line-height:1.95;color:#ffda95}
+.town-panel.tailor{width:min(760px,94vw)}
+.fitting{display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-top:14px}
+.fitting .turntable{display:flex;flex-direction:column;min-height:0;border-radius:14px;background:radial-gradient(ellipse at center,#385466,#1b2a3f 85%)}
+.turntable>div:first-child{flex:1;position:relative;min-height:260px;cursor:grab;touch-action:none}
+.turntable>div:first-child:active{cursor:grabbing}
+.turntable canvas{position:absolute;inset:0;width:100%;height:100%}
+.angles{display:flex;justify-content:center;gap:6px;padding-bottom:12px}
+.angles button{border:1px solid #ffe1ad45;background:#132237bb;font-size:12px;border-radius:24px;padding:7px 12px}
+@media(max-width:660px){
+.fitting{display:block}
+.turntable>div:first-child{min-height:215px}
+.town-panel.tailor .outfit{padding:9px 10px}
+.town-panel.tailor h2{font-size:20px;margin:8px 0}
+}
+.town-panel.key-guide{width:min(650px,94vw)}
+.key-list{display:grid;grid-template-columns:1fr 1fr;column-gap:25px}
+.key-list div{display:flex;align-items:center;gap:12px;font:14px "PingFang SC",sans-serif;border-bottom:1px solid #ffffff19;padding:10px 0}
+.key-list kbd{font:600 12px ui-monospace,monospace;border:1px solid #f0d6a959;background:#ffe2a410;color:#ffdda2;padding:4px 7px;border-radius:6px;text-align:center;min-width:65px}
+@media(min-width:901px) and (pointer:fine){
+  .market-shell :is(.use-key,.shop-food,.shop-bag)::before{content:"F";display:inline-block;padding:1px 5px;border:1px solid currentColor;margin-right:7px;font:600 12px/16px ui-monospace,monospace;border-radius:5px;vertical-align:1px}
+  .market-shell .shop-food::before{content:"1"}
+  .market-shell .shop-bag::before{content:"2"}
+}
+@media(max-width:900px){.town-tools .hotkey-menu{display:none}}
+@media(max-width:580px){.key-list{grid-template-columns:1fr}.key-list div{padding:6px 0}}
+.market-shell:has(.key-guide) .toast{display:none}
+.market-shell:has(.game-dialogue) .toast{bottom:auto;top:92px}
+.room-title{z-index:6;position:absolute;left:22px;top:22px;color:#fff8df;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 18px;padding:0 6px}
+.room-title small{font-size:10px;color:#ffdaa0;letter-spacing:.13em}
+.room-title b{font:700 18px "Songti SC",serif;grid-column:1}
+.room-title button{grid-column:2;grid-row:1/3;background:none;border:0;color:#fff0d1;padding:9px 12px}
+.room-service{white-space:nowrap}
+.room-title kbd{font-size:11px}
+.opening-room{position:absolute;inset:0;display:grid;place-items:end center;z-index:8;pointer-events:none;color:white;font-weight:600;padding-bottom:18vh;background:#26181857;animation:open-door .58s both}
+@keyframes open-door{0%{opacity:0}80%{opacity:1}100%{opacity:.85}}
+@media(max-width:900px){.room-title{left:10px;top:54px;padding:0 5px}.room-title kbd{display:none}}
+@media(min-width:901px){.market-shell .town-panel:has(.town-grid){width:min(720px,94vw)}.town-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* Keep the centre of the scene free for the exchange at the counter. */
+.market-shell[data-interior] .hud-actions :is(div.hud-pill,.lang-button,button:disabled){display:none}
+.market-shell[data-interior] .hud-actions{display:flex!important;align-items:center}
+.market-shell[data-shopping] :is(.topbar,.town-tools,.chat-toggle,.room-title,.mobile-stick,.nearby-action){display:none!important}
+.market-shell .order-slip{
+  position:absolute;z-index:16;right:clamp(18px,3vw,56px);top:50%;bottom:auto;transform:translateY(-50%);
+  display:block;width:min(340px,32vw);padding:20px 22px 22px;background:#fff4dd;
+  border:1px solid #d3ad6f;border-radius:18px;box-shadow:0 15px 55px #20142545;
+  color:#39261e;font:14px/1.65 "PingFang SC",system-ui,sans-serif;
+}
+.order-slip header,.order-slip .order-price,.order-slip footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.order-slip h3{font:700 24px/1.25 "Songti SC",Georgia,serif;margin:0}
+.order-slip p{color:#644f3c;margin:12px 0 16px}
+.order-slip .order-close{border:0;border-radius:50%;background:#5e312310;color:#674c35;font-size:21px;line-height:32px;width:32px;padding:0;flex:none}
+.order-slip .order-price{border-top:1px dashed #b8915e99;padding:13px 0}
+.order-slip .order-price strong{font-size:18px;font-weight:700;color:#8a3c24}
+.order-slip .order-price span{font-size:13px;color:#66523c}
+.order-slip footer button{font:600 14px "PingFang SC",system-ui,sans-serif;flex:1;min-height:42px;white-space:nowrap;border-radius:9px;border:1px solid #a18864;background:transparent;color:#543b20;padding:8px 5px}
+.order-slip footer button:first-child{background:#185545;border-color:#185545;color:#fff7e3}
+.order-slip footer button:hover,.order-slip header button:hover{filter:brightness(1.13);border-color:#29674e}
+.order-slip :focus-visible{outline:3px solid #bc6436;outline-offset:3px}
+@media(max-width:960px){
+  .market-shell .order-slip{width:min(94vw,520px);top:auto;bottom:max(65px,env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);padding:14px 18px 16px}
+  .order-slip h3{font-size:21px}
+  .order-slip p{margin:6px 0 9px;font-size:13px}
+  .order-slip .order-price{padding:7px 0}
+}
+@media(max-height:530px){
+  .market-shell .order-slip{width:min(380px,48vw);top:42%;bottom:auto;right:12px;left:auto;transform:translateY(-50%);max-height:76dvh;overflow:auto;padding:12px}
+  .order-slip p{font-size:12px;line-height:1.45;margin:6px 0}
+}
+/* Keep the cashier in the shot for the four full-size retail stores. */
+.market-cabin.live-shop{
+  inset:0 clamp(18px,3vw,54px) 0 auto;margin:auto 0;width:min(390px,39vw);height:fit-content;
+  max-height:calc(100dvh - 112px);background:#162435f7;border:1px solid #efc98b80;border-radius:20px;
+  box-shadow:0 10px 40px #140e1c4d;
+}
+.market-cabin.live-shop::backdrop{background:transparent}
+.live-shop .cabin-interior,.live-shop .cabin-kicker{display:none}
+.live-shop .cabin-body{display:block}
+.live-shop .cabin-shell{padding:20px}
+.live-shop .cabin-header{align-items:center;gap:8px;border-bottom:1px solid #ffffff26;margin-bottom:14px}
+.live-shop .cabin-header h2{font-size:22px}
+.live-shop .cabin-controls{padding:0;border:0;background:none}
+.live-shop .cabin-interaction h3{font-size:14px;color:#e3d9ca;font-weight:400}
+.live-shop .cabin-products article{display:flex;gap:8px;align-items:center;background:#fffbf20b;padding:9px;border:1px solid #ffffff18}
+.live-shop .cabin-products h4{font-size:14px;font-weight:500;flex:1}
+.live-shop .cabin-products button{padding:6px 9px;font-size:13px;background:#f2cc8c;color:#331f0f;white-space:nowrap;min-height:34px;border:0}
+.live-shop .cabin-header-actions{gap:9px;font-size:13px;white-space:nowrap}
+.live-shop .cabin-close{width:32px;height:32px;font-size:20px}
+@media(max-width:960px) and (min-height:531px){
+  .market-cabin.live-shop{inset:auto 0 max(62px,env(safe-area-inset-bottom));margin:0 auto;width:min(94vw,530px);max-height:45dvh}
+  .live-shop .cabin-shell{padding:12px 15px}
+  .live-shop .cabin-header{padding-bottom:6px;margin-bottom:6px}
+  .live-shop .cabin-interaction{gap:6px}
+  .live-shop .cabin-products{gap:5px}
+  .live-shop .cabin-products article{padding:5px}
+}
+.ride-hud{position:absolute;z-index:7;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff8ea;display:flex;align-items:center;gap:16px;white-space:nowrap;font-size:14px;text-shadow:0 1px 3px #000,0 0 6px #0009}
+.ride-hud button{background:none;border:0;border-left:1px solid #fff7;padding:5px 0 5px 15px;color:#ffe0a2;text-shadow:inherit}
+.market-shell:is([data-activity="slide"],[data-activity="carousel"]) :is(.chat-toggle,.mobile-stick){display:none}
+.market-shell[data-meal] .ticket-tools::before,.market-shell[data-meal] :is(.room-title,.town-tools,.chat-toggle,.hud-actions>:not(.ticket-tools),.group-invitation){display:none!important}
+.market-shell .dining-ui{position:absolute;z-index:14;right:24px;bottom:28px;color:#fff4e4;max-height:calc(100dvh - 94px);overflow:auto;border:1px solid #efd29e67;background:#111e30f2;padding:16px 18px;border-radius:18px;width:min(302px,36vw);font-size:14px;box-shadow:0 10px 28px #0003}
+.dining-ui header,.dining-ui footer,.table-select,.dish-list button{display:flex;align-items:center;gap:9px}
+.dining-ui header{justify-content:space-between}
+.dining-ui header strong{font:700 19px "Songti SC",serif}
+.dining-ui header span,.dish-list b{color:#ffda92;font-size:13px}
+.dining-ui button{background:none;border:0;color:inherit;padding:8px 0;font:inherit;text-align:left}
+.dining-ui kbd{opacity:.7;font:12px ui-monospace,monospace}
+.dining-ui .dish-list{margin-top:12px}
+.dish-list button{border-top:1px solid #fff2;min-height:41px;width:100%}
+.dining-ui button:hover,.dining-ui button[aria-pressed="true"]{color:#f9cd79}
+.dish-list button:disabled{opacity:.45;cursor:not-allowed}
+.dish-list b{font-weight:500;margin-left:auto}
+.table-select{gap:14px;justify-content:center;padding-top:8px}
+.table-select button[aria-pressed="true"]{border-bottom:1px solid #e9b754}
+.dining-ui footer{justify-content:flex-end;gap:16px}
+.dining-ui .primary{background:#ffdb93;color:#392013;border-radius:16px;padding:8px 19px;font-weight:600}
+.dining-ui button.primary:hover{color:#542b11}
+.dining-ui footer button:not(.primary){opacity:.84;font-size:13px}
+.dining-ui p{margin:12px 0;color:#f8d596}
+.market-shell .room-service button.sit-here{background:transparent;color:#ffdda1;white-space:nowrap}
+@media(max-width:760px){
+ .market-shell .dining-ui{left:50%;bottom:max(10px,env(safe-area-inset-bottom));right:auto;transform:translateX(-50%);width:min(430px,94vw);padding:12px 15px}
+ .dining-ui .dish-list{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:6px;font-size:13px}
+ .dining-ui header strong{font-size:16px}
+ .dining-ui .dish-list kbd,.market-shell .ride-hud kbd,.market-shell .room-service kbd,.dining-ui footer kbd{display:none}
+ .market-shell .room-service{flex-wrap:wrap;max-width:calc(100% - 132px)}
+ .market-shell .room-service button{font-size:13px}
+ .table-select{padding-top:3px}
+}
+.market-shell .food-offer{bottom:max(56px,env(safe-area-inset-bottom));border:1px solid #fddcb552;background:#121c27e6;gap:10px;white-space:nowrap;padding:7px 10px 7px 17px}
+.market-shell .food-offer button{padding:9px 13px}
+.market-shell .food-offer button:not(.use-key){background:none;color:#fff1d8;min-width:0;padding:8px 5px}
+.market-shell .food-offer kbd{opacity:.8;font-size:12px}
+.snack-now{position:absolute;pointer-events:none;z-index:6;bottom:21px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff7da;font-size:14px;text-shadow:0 1px 3px #101827,0 0 5px #08101e}
+.market-shell[data-activity="coaster"] :is(.chat-toggle,.mobile-stick,.task-pin){display:none}
+.market-shell[data-activity="coaster"] .ride-hud{font-variant-numeric:tabular-nums}
+.fair-grid i{font-style:normal}
+@media(max-width:900px){
+ .market-shell .food-offer{bottom:max(61px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px 8px 4px 10px;gap:7px;width:max-content;max-width:calc(100vw - 16px)}
+ .market-shell .food-offer button{padding:8px 10px;font-size:12px}
+ .market-shell .food-offer kbd{display:none}
+ .snack-now{left:14px;bottom:119px;transform:none;font-size:12px}
+ .ride-hud{gap:10px;font-size:12px}
+}
+
+/* Street sellers stay in the scene while chatting. */
+.order-slip .stall-chat{margin:12px 0 9px}
+.order-slip .stall-chat small{color:#845027;font-weight:600;letter-spacing:.12em}
+.order-slip .stall-chat p{margin:5px 0 2px;line-height:1.65}
+.order-slip .stall-chat button{padding:6px 0;color:#165848;background:none;border:none;font:600 14px/1.5 "PingFang SC",system-ui,sans-serif;cursor:pointer}
+.order-slip .stall-chat button:hover{text-decoration:underline}
+.market-shell .bench-tools{
+  position:absolute;z-index:8;bottom:max(53px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;white-space:nowrap;gap:clamp(4px,2vw,28px)
+}
+.market-shell .bench-tools button{
+  border:0;padding:11px 6px;cursor:pointer;background:none;color:#fff7e3;font:600 15px/1.3 "PingFang SC",system-ui,sans-serif;
+  text-shadow:0 1px 2px #091324,0 1px 6px #091324,0 1px 12px #091324
+}
+.market-shell .bench-tools button:hover,.market-shell .bench-tools kbd{color:#ffdd94}
+.market-shell .bench-tools kbd,.stall-chat kbd{font:700 14px ui-monospace,monospace;padding-right:3px}
+.market-shell .stair-hint{pointer-events:none}
+@media(max-width:900px){
+ .market-shell .bench-tools{bottom:max(60px,env(safe-area-inset-bottom))}
+ .market-shell .bench-tools button{font-size:14px}
+ .market-shell .bench-tools kbd,.stall-chat kbd{display:none}
+ .market-shell .stair-hint{white-space:normal;line-height:1.4;padding:8px 12px}
+ .order-slip .stall-chat{margin:6px 0}
+}
+@media(max-width:420px){
+ .market-shell .street-offer{white-space:normal;gap:4px}
+ .market-shell .street-offer span{max-width:32vw;line-height:1.45}
+}
