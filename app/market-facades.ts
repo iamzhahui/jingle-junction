@@ -207,14 +207,14 @@ export function buildFeatureFacade(parent: THREE.Group, style: "restaurant" | "c
   else cinemaEntry(parent,timber,front);
 }
 
-export function buildStallFront(stall: THREE.Group, index: number) {
+export function buildStallFront(stall: THREE.Group, index: number,food=false) {
   const wood=paint(0xac6836), red=paint(0xad222e), gold=paint(0xdca356), lamp=glow(0xffae58);
   const colors=[0x9d2432,0x264f41,0xe2bb78,0x843929];
   for(const side of [-1,1]) {
     facadeLamp(stall,side*1.28,2.1,1.02,.56);
     villageBox(stall,wood,.12,1.6,.11,side*1.22,1.77,.64);
   }
-  for(let j=0;j<7;j++) {
+  if(!food) for(let j=0;j<7;j++) {
     const x=(j-3)*.32;
     const item=paint(colors[(j+index)%colors.length]);
     villageBox(stall,item,.21,.18,.22,x,1.31,.72);

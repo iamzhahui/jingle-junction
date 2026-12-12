@@ -1,5 +1,7 @@
 "use client";
 
+import {useTable} from "./dining";
+import {greeting} from "./street-chat";
 import TicketTools from "./ticket-tools";
 import {Music2, Volume2, Minus, Plus, UserRound, UsersRound} from "lucide-react";
 
@@ -7,13 +9,13 @@ import { MARKET_SPAWN } from "./market-landmarks";import { Realtime } from "ably
 import { crowd,stars,traits,chapters,citizens,fresh,meals,outfits,stops,type Journey,type Stop,type Travel } from "./town";
 import {ensureSound,carouselTune,chime,setMusic} from "./cinema-sound";
 import { KeyGuide, useTownKeyboard, type GameInput } from "./town-keys";
-import {serviceNames,stallId,vendorFor,type Portal,type Visit,type InteriorId} from "./interior-world";
+import {serviceNames,stallId,isStall,vendorFor,type Portal,type Visit,type InteriorId} from "./interior-world";
 import MarketEntrance from "./market-entrance";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
 const TailorPreview=lazy(()=>import("./tailor-preview"));
 const MarketScene = lazy(()=>import("./market-scene"));
-import { EXTRA_STALLS } from "../lib/market-stalls";
+import { EXTRA_STALLS,FOOD_TRAIL,STALL_PRICES as prices,type SnackOrder } from "../lib/market-stalls";
 import { CABINS,cabinName, type CabinId } from "../lib/market-cabins";
 const MarketCabin = lazy(()=>import("./market-cabins"));
 const MarketNoteBoard = lazy(()=>import("./market-note-board"));
@@ -44,7 +46,7 @@ const vendors = [
   ...EXTRA_STALLS,
 ];
 
-const prices = [7,12,5,9,8,6,15,5,11,8,10,5,...EXTRA_STALLS.map(stall=>stall.price)];
+
 type Gift = { id: string; title: string; icon: string };
 const greetings = [
   "晚上好！我每年都来这里看点灯，树顶那颗星最漂亮。",
@@ -68,8 +70,8 @@ const nicknames = ["Merry", "Noel", "Juniper", "Peppermint", "Cocoa", "Jingle", 
 const vendorEnglish = ["Hot Cocoa & Cider","Handmade Gifts","Gingerbread Bakery","Winter Knits","Christmas Ornaments","Pretzels & Roasts","Toy Workshop","Candy Apples","Winter Storybooks","Pine Candles","Snow Globes","Roasted Chestnuts",...EXTRA_STALLS.map(stall=>stall.en)];
 const descriptionEnglish = ["Fresh cocoa, cinnamon cider, and toasted marshmallows warm a winter walk.","Carved animals, knitted toys, and thoughtful little gifts, wrapped by hand.","Gingerbread people, candy canes, and cinnamon rolls fresh from the oven.","Plaid scarves, knitted caps, and mittens with tiny stitched stars.","Glass baubles, wooden stars, and silver bells for a tree keepsake.","Golden pretzels, roasted nuts, and steaming soup from the cabin.","Wooden horses, wind-up trains, and handmade toys fill the counter.","Candy-coated apples glow beneath the lanterns.","Stories of snowy kingdoms and reindeer await by the fireplace.","Pine, orange peel, and vanilla candles scent the winter lane.","Shake the globe and watch a tiny winter town fill with snow.","Warm paper bags of roasted chestnuts, perfect for a stroll.",...EXTRA_STALLS.map(stall=>stall.enDescription)];
 const translations = {
-  zh: { language:"EN", title:"圣诞树下的主广场", subtitle:"十八个摊位 · 滑雪与影院 · 冬夜音乐", move:"WASD 移动 · 方向键看四周 · F 互动", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 5 金币", slide:"滑下去 · 赚 3 金币", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
-  en: { language:"中文", title:"The square beneath the tree", subtitle:"18 stalls · skiing and cinema · winter music", move:"WASD to move · arrows to look · F to interact", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
+  zh: { language:"EN", title:"圣诞树下的主广场", subtitle:"圣诞美食街 · 冰峰飞车 · 冬夜音乐", move:"WASD 移动 · 方向键看四周 · F 互动", wallet:"打开钱包和礼物背包", greet:"打个招呼", vendor:"看看摊位", tree:"在树下跳支舞", ski:"开始滑雪 · 赚 5 金币", slide:"滑下去 · 赚 3 金币", conversation:"集市里的偶遇", next:"听听", buy:"购买一份", seller:"摊主 · 欢迎来到我的小屋", close:"结束对话", npc:"集市里的访客", dance:"跳一支舞", skiName:"雪松滑雪坡", slideName:"雪人滑梯", statusOnline:"位访客", statusConnecting:"正在找朋友…", statusFull:"房间已满", statusSolo:"单人漫游", offline:"实时房间暂不可用 · 你仍可以先逛一圈" },
+  en: { language:"中文", title:"The square beneath the tree", subtitle:"Food lane · alpine coaster · winter music", move:"WASD to move · arrows to look · F to interact", wallet:"Open wallet and gift bag", greet:"Say hello", vendor:"Visit stall", tree:"Dance beneath the tree", ski:"Ski · earn $5", slide:"Take a ride · earn $3", conversation:"A market encounter", next:"Listen", buy:"Buy one", seller:"STALLKEEPER · WELCOME IN", close:"End conversation", npc:"Market visitor", dance:"Dance", skiName:"Cedar Ski Hill", slideName:"Snowman Slide", statusOnline:"visitors here", statusConnecting:"Finding friends…", statusFull:"Room is full", statusSolo:"Solo stroll", offline:"Live room unavailable · enjoy a solo stroll" }
 };
 
 function safeNickname(value: string) {
@@ -96,7 +98,7 @@ export default function MarketExperience() {
   const [cabin, setCabin] = useState<CabinId | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const indoor = useRef(false);
-  const portal=useRef<Portal>({sales:0,ordering:false,request:null,exit:false,service:()=>{},ready:false,atExit:false});
+  const portal=useRef<Portal>({snack:null,finishSnack:()=>{},speed:()=>{},coasterView:0,sitting:null,sit:()=>{},sales:0,ordering:false,request:null,exit:false,service:()=>{},ready:false,atExit:false});
   const [tour,setTour]=useState<Visit|null>(null);
   const [exitHint,setExitHint]=useState(false);
   const [arriving,setArriving]=useState(false);
@@ -116,6 +118,7 @@ export default function MarketExperience() {
   const [guestName, setGuestName] = useState("");
   const [joined, setJoined] = useState(false);
   const [room, setRoom] = useState("main-square");
+  const [asked,setAsked]=useState(false);
   const [vendorIndex, setVendorIndex] = useState<number | null>(null);
   const [toast, setToast] = useState("");
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -128,6 +131,9 @@ export default function MarketExperience() {
   const playerRef = useRef<PlayerState>({ id: "self", name: "", avatar: "visitor", x: 0.2, z: 3.3, facing: 0 });
   const playersRef = useRef<Map<string, PlayerState>>(new Map());
   const positionRef = useRef({ ...MARKET_SPAWN, y: 0, facing: 0 });
+  const [snack,setSnack]=useState<SnackOrder|null>(null);
+  const [speed,setSpeed]=useState(0);
+  const [coasterView,setCoasterView]=useState(0);
   const [wallet, setWallet] = useState(50);
   const [gifts, setGifts] = useState<Gift[]>([]);
   const [bagOpen, setBagOpen] = useState(false);
@@ -161,6 +167,13 @@ export default function MarketExperience() {
   const destination=missingCookie?"bakery":chapter?.where;
   const enterRoom=useCallback((id:InteriorId)=>{
     if(indoor.current||portal.current.request||activityRef.current||boardingRef.current||launchTimer.current)return;
+    if(isStall(id)){
+      const seller=vendorFor(id);
+      setAsked(false);setVendorIndex(seller);setPhoto(false);
+      setPanel(null);see(null);setChatOpen(false);setDialogue(null);
+      moveRef.current={x:0,z:0,stop:true};
+      return;
+    }
     const next={id,name:roomTitle(id)};
     Object.assign(portal.current,{request:next,sales:0,ordering:false,exit:false,ready:false,atExit:false});
     setTour(next);setArriving(true);setPhoto(false);setNearby(null);
@@ -203,14 +216,25 @@ export default function MarketExperience() {
     const pay=task.pay+(avatar==="santa"?2:0);setWallet(w=>w+pay);
     showToast((step===6?"星光游乐园亮灯了！":task.title+" · 完成")+" +25 XP"+(pay?"  +"+pay+" 金币":""));
   },[showToast,avatar]);
+  const creditSnack=(key:number|undefined,name:string)=>{
+    const tasted=key===undefined||!meals[key]||life.tasted.includes(key)?life.tasted:[...life.tasted,key];
+    const bonus=tasted.length!==life.tasted.length&&tasted.length%3===0?12:0;
+    if(bonus){setWallet(w=>w+bonus);chime()}
+    setLife(l=>({...l,tasted,xp:l.xp+5,snacks:l.snacks+1,warmUntil:Date.now()+(avatar==="gingerbread"?180000:90000)}));
+    if(key===0&&life.step===1)advance(1);
+    else showToast(bonus?`美食手册 · 已尝 ${tasted.length} 种，奖励 12 金币`:`${name} · 暖身 ${avatar==="gingerbread"?180:90} 秒  +5 XP`);
+  };
   const eat=(key:number,item?:Gift)=>{
+    if(!meals[key]||portal.current.snack){showToast("先吃完手上的这一份吧");return}
+    if(activityRef.current){showToast("下车后再享用吧");return}
     if(item){
       if(giftTransfers.current.has(item.id))return;
       setGifts(gs=>gs.filter(g=>g.id!==item.id));
     }
-    setLife(l=>({...l,xp:l.xp+5,snacks:l.snacks+1,warmUntil:Date.now()+(avatar==="gingerbread"?180000:90000)}));
-    if(key===0&&life.step===1)advance(1);
-    else showToast(meals[key]+(avatar==="gingerbread"?" · 暖身加速 180 秒  +5 XP":" · 暖身加速 90 秒  +5 XP"));
+    const inHand={id:makeGuestId(),index:key,name:meals[key]};
+    portal.current.snack=inHand;
+    setSnack(inHand);
+    moveRef.current={x:0,z:0,stop:true};
     setBagOpen(false);
   };
   const talk=(id:number)=>{
@@ -328,7 +352,8 @@ export default function MarketExperience() {
     const saved = window.localStorage.getItem("jj-market-profile");
     setLoaded(true);
     if(saved) try {
-      const profile = JSON.parse(saved) as {wallet?:number;gifts?:Gift[];life?:Journey;nickname?:string;avatar?:AvatarId};
+      const profile = JSON.parse(saved) as {snack?:SnackOrder;wallet?:number;gifts?:Gift[];life?:Journey;nickname?:string;avatar?:AvatarId};
+      if(profile.snack&&meals[profile.snack.index]===profile.snack.name)setSnack(profile.snack);
       if(profile.life)setLife({...fresh,...profile.life});
       if(profile.nickname)setNickname(profile.nickname);
       if(profile.avatar)setAvatar(profile.avatar);
@@ -339,8 +364,8 @@ export default function MarketExperience() {
     const timer=requestAnimationFrame(restore);return()=>cancelAnimationFrame(timer);
   }, []);
   useEffect(() => {
-    if(loaded)window.localStorage.setItem("jj-market-profile",JSON.stringify({wallet,gifts,life,nickname,avatar}));
-  },[loaded,wallet,gifts,life,nickname,avatar]);
+    if(loaded)window.localStorage.setItem("jj-market-profile",JSON.stringify({snack,wallet,gifts,life,nickname,avatar}));
+  },[loaded,wallet,gifts,life,nickname,avatar,snack]);
 
   useEffect(() => {
     const mq=window.matchMedia("(max-width: 760px)");
@@ -378,8 +403,9 @@ export default function MarketExperience() {
     }catch{if(!controller.signal.aborted)setConnection("offline");}
     if(!controller.signal.aborted)timer=setTimeout(sync,650);};void sync();
     const leave=()=>navigator.sendBeacon("/api/market-room",new Blob([JSON.stringify({room,id:playerRef.current.id,name:guestName,avatar,...positionRef.current,leave:true})],{type:"application/json"}));
+    const gate=portal.current;
     window.addEventListener("pagehide",leave);
-    return()=>{leave();window.removeEventListener("pagehide",leave);controller.abort();clearTimeout(timer);playersRef.current.clear();setPeers([]);setMessages([]);setInvitations([]);seen.clear();ackEvents.current=[];if(launchTimer.current)clearTimeout(launchTimer.current);launchTimer.current=null;setQueueNotice("");};
+    return()=>{leave();window.removeEventListener("pagehide",leave);controller.abort();clearTimeout(timer);playersRef.current.clear();setPeers([]);setMessages([]);setInvitations([]);seen.clear();ackEvents.current=[];if(launchTimer.current)clearTimeout(launchTimer.current);launchTimer.current=null;gate.slideQueued=false;setQueueNotice("");};
   },[joined,transport,room,guestName,avatar]);
   useEffect(() => {
     if (!joined || transport!=="ably") return;
@@ -503,10 +529,12 @@ export default function MarketExperience() {
     setPanel(null);see(null);setBagOpen(false);setJoined(true);
   };
   const buy = (index:number,now=false) => {
+    if(now&&(portal.current.snack||activityRef.current)){showToast("请先吃完手上这份");return}
     const shop=vendors[index];
     const price=prices[index];
     if(wallet<price){showToast(language==="zh"?"余额不够，先去体验游乐项目赚一些吧。":"Not enough coins. Try an activity to earn some.");return;}
     portal.current.sales++;
+    if(!tour&&index>0)portal.current.sale={index,serial:(portal.current.sale?.serial??0)+1};
     setWallet((value)=>value-price);
     if(now){eat(index);return}
     const item={id:makeGuestId(),title:shop.title,icon:shop.icon};
@@ -519,7 +547,8 @@ export default function MarketExperience() {
   const onActivityFinish = useCallback((kind:MarketActivity) => {
     setActivity(null);
     setLife(l=>({...l,xp:l.xp+(avatar==="visitor"?10:5),rides:l.rides+Number(kind!=="dance")}));
-    if(kind!=="carousel")reward.current(kind,kind==="ski"?5:kind==="slide"?3:2);
+    if(kind==="coaster"){showToast("冰峰飞车 · 一圈完成！");chime()}
+    else if(kind!=="carousel")reward.current(kind,kind==="ski"?5:kind==="slide"?3:2);
     const current=journey.current.step;
     if(kind==="carousel"&&current===5)advance(5);
     else if(kind==="dance"&&current===7)advance(7);
@@ -575,7 +604,28 @@ export default function MarketExperience() {
   const play=async(kind:"ski"|"slide"|"dance")=>{
     if(activityRef.current||boardingRef.current||launchTimer.current)return;
     if(kind!=="slide"){beginPlay(kind);return;}
-    try{const data=await socialRequest({id:makeGuestId(),kind:"slide"});const delay=Math.max(0,(data.startsAt??data.serverNow)-data.serverNow);setQueueNotice(language==="zh"?`滑梯已排队，约 ${Math.ceil(delay/1000)} 秒后出发`:`Slide queued · departing in ${Math.ceil(delay/1000)}s`);launchTimer.current=setTimeout(()=>{launchTimer.current=null;beginPlay("slide");},delay);}catch{showToast(language==="zh"?"暂时无法排队，请重试":"Queue unavailable. Try again.");}
+    const gate=portal.current;
+    if(!gate.slideReady||gate.slideQueued)return;
+    gate.slideQueued=true;
+    setQueueNotice("正在安排雪圈…");
+    const guest=playerRef.current.id;
+    try{
+      const data=await socialRequest({id:makeGuestId(),kind:"slide"});
+      if(!gate.slideQueued||!gate.slideReady||guest!==playerRef.current.id){
+        gate.slideQueued=false;setQueueNotice("");return;
+      }
+      const delay=Math.max(0,(data.startsAt??data.serverNow)-data.serverNow);
+      setQueueNotice(language==="zh"?`雪圈已就位，约 ${Math.ceil(delay/1000)} 秒后出发`:`Slide in ${Math.ceil(delay/1000)}s`);
+      launchTimer.current=setTimeout(()=>{
+        launchTimer.current=null;
+        const ready=gate.slideReady&&gate.slideQueued&&guest===playerRef.current.id;
+        gate.slideQueued=false;setQueueNotice("");
+        if(ready)beginPlay("slide");
+      },delay);
+    }catch{
+      gate.slideQueued=false;setQueueNotice("");
+      showToast(language==="zh"?"暂时无法排队，请重试":"Queue unavailable. Try again.");
+    }
   };
   const sendGift=async(gift:Gift,to:string)=>{
     if(socialBusy)return;setSocialBusy(true);
@@ -595,7 +645,10 @@ export default function MarketExperience() {
     if(activityRef.current||launchTimer.current){showToast(language==="zh"?"请先完成当前项目":"Finish your current activity first");return;}
     setInvitations(items=>items.filter(e=>e.id!==invitation.id));
     if(invitation.activity==="wheel"){void boardWheel();return;}
-    if(invitation.activity==="slide"){void play("slide");return;}
+    if(invitation.activity==="slide"){
+      if(!portal.current.slideReady){visit("slide");showToast("沿楼梯走到顶端，再按 F 滑下");return}
+      void play("slide");return;
+    }
     const delay=Math.max(0,(invitation.startsAt??now)-now);setQueueNotice(language==="zh"?"已加入滑雪，等待一起出发":"Ski group joined · waiting for departure");launchTimer.current=setTimeout(()=>{launchTimer.current=null;beginPlay("ski");},delay);
   };
 
@@ -619,8 +672,25 @@ export default function MarketExperience() {
     if (knob) knob.style.transform = "translate(-50%,-50%)";
   };
 
+  const table=useTable(tour?.id,wallet,prices,meal=>{
+    setWallet(value=>value-meal.cost);
+    portal.current.sales++;
+  },meal=>{
+    if(meal.gift){
+      setGifts(gs=>[...gs,{id:makeGuestId(),title:meal.name,icon:meal.gift!}]);
+      showToast(meal.name+" · 已放入背包");return;
+    }
+    creditSnack(meal.vendor,meal.name);
+  },closeCabin);
+  const takeSeat=(index=0)=>{
+    if(!tour||!portal.current.ready||bagOpen||chatOpen||panel||vendorIndex!==null||cabin)return;
+    setPhoto(false);
+    if(tour.id==="cinema"){onCabin("cinema");return}
+    table.sit(index);
+  };
   const counter=()=>{
     if(!tour||!portal.current.ready||panel||cabin||vendorIndex!==null||bagOpen||chatOpen)return;
+    if(tour.id==="restaurant"){takeSeat();return}
     const stall=vendorFor(tour.id);
     if(stall!==null)setVendorIndex(stall);
     else if(tour.id==="lodge"){
@@ -631,11 +701,34 @@ export default function MarketExperience() {
     setPhoto(false);moveRef.current={x:0,z:0,stop:true};
   };
   useEffect(()=>{
-    portal.current.service=counter;
+    portal.current.talking=vendorIndex!==null&&vendorIndex>0?vendorIndex:null;
+    portal.current.snack=snack;
+    portal.current.speed=(value)=>setSpeed(value);
+    portal.current.coasterView=coasterView;
+    portal.current.finishSnack=()=>{
+      if(!snack||portal.current.snack?.id!==snack.id)return;
+      portal.current.snack=null;setSnack(null);
+      creditSnack(snack.index,snack.name);
+    };
+    portal.current.service=counter;portal.current.sitting=table.state;portal.current.sit=takeSeat;
     portal.current.ordering=vendorIndex!==null||!!cabin;
   });
+  const streetId=nearby?.kind==="cabin"?vendorFor(nearby.cabin):null;
+  const street=streetId!==null&&streetId>0?streetId:null;
+  const food=streetId!==null&&meals[streetId]?streetId:null;
+  const gesture=(action:"wave"|"stretch")=>{portal.current.gesture=action};
+  const stand=()=>{portal.current.gesture=undefined;activityRef.current=null;setActivity(null)};
+  const switchRideView=()=>{
+    if(activity==="coaster")setCoasterView(v=>(v+1)%3);
+    else window.dispatchEvent(new Event("jj-ride-camera"));
+  };
   const blocked= !!(arriving||panel||person!==null||boardOpen||bagOpen||chatOpen||dialogue||vendorIndex!==null||cabin);
   useTownKeyboard(joined,blocked,next=>{moveRef.current=next},key=>{
+    if(table.state){
+      if(key==="h"){setPhoto(v=>!v);return true}
+      if(photo){if(key==="escape")setPhoto(false);return true}
+      return table.keys(key);
+    }
     if(cabin||indoor.current){if(key==="escape"){closeCabin();return true}return false}
     if(key==="escape"){
       if(bagOpen)setBagOpen(false);
@@ -657,7 +750,12 @@ export default function MarketExperience() {
       if(!interact)return false;
       actionRef.current?.click();return true;
     }
+    if(activity==="rest"&&!panel&&!photo){
+      if(key==="1"||key==="2"){gesture(key==="1"?"wave":"stretch");return true}
+      if(key==="f"||key==="e"||key==="q"){stand();return true}
+    }
     if(vendorIndex!==null){
+      if(interact&&vendorIndex>0){setAsked(v=>!v);return true}
       if(key==="1"&&meals[vendorIndex])buy(vendorIndex,true);
       else if(key==="2")buy(vendorIndex);
       else return false;
@@ -669,6 +767,9 @@ export default function MarketExperience() {
       setPanel(next===panel?null:next);return true;
     }
     if(panel)return false;
+    if(key==="p"&&(activity==="wheel"||activity==="carousel"||activity==="slide"||activity==="coaster")){
+      switchRideView();return true;
+    }
     if(key==="h"){setPhoto(v=>!v);return true}
     if(key==="v"){ensureSound();setAudioEnabled(v=>!v);return true}
     if(!activity||activity==="rest"){
@@ -679,10 +780,21 @@ export default function MarketExperience() {
       }
     }
     if(photo)return false;
+    if(tour&&key==="q"){takeSeat();return true}
     if(tour&&(key==="1"||key==="2")){
       const i=vendorFor(tour.id);
       if(i!==null&&(key==="2"||meals[i])){buy(i,key==="1");return true}
     }
+    if(!tour&&street!==null&&!activity){
+      if(interact){enterRoom(stallId(street));return true}
+      if(key==="1"&&food!==null){buy(street,true);return true}
+      if(key==="2"){buy(street);return true}
+    }
+    if(!tour&&food!==null&&!activity){
+      if(key==="e"){enterRoom(stallId(food));return true}
+      if(key==="2"){buy(food);return true}
+    }
+    if(interact&&nearby?.kind==="stairs"){showToast("按住 W 上楼，走到顶端再按 F");return true}
     if(interact){
       if(actionRef.current)actionRef.current.click();
       else if(!activity)showToast("靠近镇民、摊位或设施后按 F 互动");
@@ -700,7 +812,7 @@ export default function MarketExperience() {
   });
 
   return (
-    <main data-shopping={vendorIndex!==null||!!cabin||undefined} data-interior={tour?.id} data-location={tour?.name??(joined?"集市广场":"角色选择")} data-entering={arriving||undefined} className="market-shell" data-photo={photo||undefined} data-riding={activity==="wheel" || undefined}>
+    <main data-seat={table.state?.index} data-meal={table.state?.phase} data-shopping={vendorIndex!==null||(!table.state&&!!cabin)||undefined} data-interior={tour?.id} data-location={tour?.name??(vendorIndex!==null?vendors[vendorIndex].title:joined?"集市广场":"角色选择")} data-entering={arriving||undefined} className="market-shell" data-photo={photo||undefined} data-activity={activity??undefined} data-riding={activity==="wheel" || undefined}>
       {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene collect={collect} meet={meet} journey={journey} travel={travel} avatar={avatar} name={guestName} controls={moveRef} players={playersRef} portal={portal} onRoom={onRoom} enterRoom={enterRoom} onBoard={onBoard} indoor={indoor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
@@ -746,11 +858,13 @@ export default function MarketExperience() {
             </aside>}
           </>}
           {arriving&&<div className="opening-room" role="status">正在推开{tour?.name}的门…</div>}
-          {tour&&!blocked&&<div className="nearby-action room-service">
+          {table.panel}
+          {tour&&!blocked&&!table.state&&<div className="nearby-action room-service">
             <button ref={actionRef} className="use-key" onClick={exitHint?leaveRoom:counter}>{exitHint?"返回广场":tour.id in serviceNames?serviceNames[tour.id as keyof typeof serviceNames]:"逛逛柜台"}</button>
+            {tour.id!=="restaurant"&&tour.id!=="cinema"&&<button className="sit-here" aria-keyshortcuts="Q" onClick={()=>takeSeat()}>坐下点单 <kbd>Q</kbd></button>}
             {tour.id==="lodge"&&<button onClick={()=>visit("ski")}>去滑雪</button>}
           </div>}
-          {activity==="carousel"&&<div className="nearby-action">星光旋转木马 · 八音盒之旅</div>}
+
           {(panel||person!==null)&&<div className="town-shade" onClick={()=>{setPanel(null);see(null)}}>
             <section className={panel==="wardrobe"?"town-panel tailor":panel==="keys"?"town-panel key-guide":"town-panel"} role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
               <button className="town-x" aria-label="关闭" onClick={()=>{setPanel(null);see(null)}}>×</button>
@@ -762,11 +876,13 @@ export default function MarketExperience() {
                 <div className="town-talk"><img src={"/cinema/cast/"+citizens[person].look+".png"} alt=""/><p>{chapter?.person===person?(missingCookie?"听说诺拉烤了姜饼？能帮我去姜饼摊带一份过来吗？":chapter.story):citizens[person].greeting}</p></div>
                 {missingCookie&&person===2?<button ref={actionRef} className="go use-key" onClick={()=>visit("bakery")}>去姜饼摊</button>:<button ref={actionRef} className="go use-key" onClick={()=>talk(person)}>{chapter?.person===person?chapter.action:"聊聊近况"}</button>}
               </>}
-              {panel==="map"&&<><h2>雪松镇导览</h2><p>选地点到门口，按 F 或点击店门进入。室内可自由走动，按 F 光顾柜台，Esc 出门。</p>
+              {panel==="map"&&<><h2>雪松镇导览</h2><p>选地点直接抵达。街边按 F 和摊主聊聊，1 现吃，2 打包。滑梯需先沿木梯上楼。</p>
                 <h3>广场与游乐</h3>
                 <div className="town-grid">{(Object.keys(stops) as Stop[]).filter(k=>!["cafe","cinema","cocoa","bakery"].includes(k)).map(k=><button key={k} onClick={()=>visit(k)}>{stops[k][0]} <i>{destination===k?"◆":"↗"}</i></button>)}</div>
-                <h3>小屋</h3><div className="town-grid">{[...CABINS.map(c=>c.id),"cocoa" as const,"lodge" as const].map(id=><button key={id} onClick={()=>approach(id)}>{roomTitle(id)}<i>↗</i></button>)}</div>
-                <h3>街边店铺</h3><div className="town-grid">{vendors.map((v,i)=>i===0?null:<button key={i} onClick={()=>approach(stallId(i))}>{i===2?"姜饼摊":v.title}<i>↗</i></button>)}</div>
+                <h3>圣诞美食街　{life.tasted.length} / {FOOD_TRAIL.length}</h3>
+                <div className="town-grid fair-grid">{FOOD_TRAIL.map(i=><button key={i} onClick={()=>approach(stallId(i))}>{i===2?"姜饼摊":i===0?"热可可小屋":meals[i]}<i>{life.tasted.includes(i)?"✓":prices[i]+" 金币"}</i></button>)}</div>
+                <h3>小屋</h3><div className="town-grid">{[...CABINS.map(c=>c.id),"lodge" as const].map(id=><button key={id} onClick={()=>approach(id)}>{roomTitle(id)}<i>↗</i></button>)}</div>
+                <h3>街边店铺</h3><div className="town-grid">{vendors.map((v,i)=>meals[i]?null:<button key={i} onClick={()=>approach(stallId(i))}>{i===2?"姜饼摊":v.title}<i>↗</i></button>)}</div>
               </>}
               {panel==="wardrobe"&&<div className="fitting"><Suspense fallback={<div>正在整理衣装…</div>}><TailorPreview id={avatar} cape={life.cape}/></Suspense><div><h2>裁缝铺</h2><p>等级 {level}　·　{wallet} 金币　·　购入的披风可反复穿戴</p>{outfits.map((o,i)=>{
                 const owned=life.owned.includes(i);
@@ -780,21 +896,47 @@ export default function MarketExperience() {
                 <h3>星光游乐园　{life.step>6?"已亮灯":"修复中"}</h3>
                 <p>{["送餐","试车","装灯"].map((t,i)=>(life.step>i+4?"✓ ":"○ ")+t).join("　　 ")}</p>
                 <p>{citizens.map((c,i)=>c.name+" ♥ "+life.bonds[i]).join("　　 ")}</p>
+                <h3>冬夜美食手册　{life.tasted.length} / {FOOD_TRAIL.length}</h3>
+                <p>每尝过 3 种新口味，奖励 12 金币。点一道小吃，去摊位找找看。</p>
+                <div className="town-grid fair-grid">{FOOD_TRAIL.map(i=><button key={i} onClick={()=>approach(stallId(i))}>{meals[i]}<i>{life.tasted.includes(i)?"✓":"↗"}</i></button>)}</div>
                 <h3>寻星手册　{life.found.length} / {stars.length}</h3>
                 <p>{life.found.length===stars.length?"寻星完成！金羽披风已经在衣橱里。":"靠近金星就能拾取。集齐可获得限定金羽披风。"}</p>
                 {stars.map((v,i)=><div className="clue" key={v.hint}>{life.found.includes(i)?"★":"☆"}　{v.hint}</div>)}
                 <p>每 50 XP 升一级。进食后跑得更快，滑雪、跳舞和滑梯能赚金币。进度自动保存在这个浏览器里。</p>
               </>}
             </section></div>}
-          {narrow && !blocked && <div className="mobile-stick" onPointerDown={pointerDown} onPointerMove={(event) => { if (event.buttons) updateStick(event); }} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}><div className="stick-knob">✦</div></div>}
+          {narrow && !blocked && !table.state && <div className="mobile-stick" onPointerDown={pointerDown} onPointerMove={(event) => { if (event.buttons) updateStick(event); }} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}><div className="stick-knob">✦</div></div>}
           {connection === "offline" && <div className="connection-note">{language==="zh"?"实时房间暂不可用 · 你仍可以先逛一圈":t.offline}</div>}
         </>
       )}
-      {activity === "rest" && <button ref={actionRef} className="stand-alone-action use-key" onClick={()=>{activityRef.current=null;setActivity(null);}}>{language==="zh"?"起身继续逛":"Stand up"}</button>}
-      {activity === "wheel" && (
-        <div className="nearby-action wheel-view-caption" role="status">{language === "zh" ? "摩天轮观景 · 一圈后返回入口" : "Fireworks ride · One lap"}</div>
-      )}
+      {joined&&snack&&!activity&&!blocked&&!table.state&&<div className="snack-now" role="status">正在享用 · {snack.name}</div>}
+      {activity==="rest"&&<nav className="bench-tools" aria-label="长椅互动">
+        <button onClick={()=>gesture("wave")}><kbd>1</kbd> 招手</button>
+        <button onClick={()=>gesture("stretch")}><kbd>2</kbd> 伸懒腰</button>
+        <button ref={actionRef} onClick={stand}><kbd>F</kbd> 起身</button>
+      </nav>}
+      {(activity==="wheel"||activity==="carousel"||activity==="slide"||activity==="coaster")&&<div className="ride-hud">
+        <span>{activity==="coaster"?`冰峰飞车　${speed} km/h`:activity==="wheel"?"烟花摩天轮":activity==="slide"?"雪人滑梯":"星光旋转木马"}</span>
+        <button aria-keyshortcuts="P" onClick={switchRideView}>{activity==="coaster"?["跟拍","第一人称","全景"][coasterView]+" · 换视角":"切换视角"} <kbd>P</kbd></button>
+      </div>}
       {joined && nearby && !tour && !chatOpen && !panel && person===null && !activity && vendorIndex === null && !bagOpen && !dialogue && !cabin && !boardOpen && (
+        nearby.kind==="stairs"?<div className="nearby-action stair-hint">{narrow?"摇杆向前上楼，向后下楼":"按住 W 上楼 · S 退下"} · 到顶后滑下</div>:
+        street!==null?<div className="nearby-action food-offer street-offer">
+          <span>{meals[street]??vendors[street].title} · {prices[street]} 金币</span>
+          <button ref={actionRef} className="use-key" onClick={()=>enterRoom(stallId(street))}>与摊主对话</button>
+          {food!==null&&<button disabled={!!snack} onClick={()=>buy(street,true)}><kbd>1</kbd> 现吃</button>}
+          <button onClick={()=>buy(street)}><kbd>2</kbd> 打包</button>
+        </div>:
+        food!==null?<div className="nearby-action food-offer">
+          <span>{meals[food]} · {prices[food]} 金币</span>
+          <button ref={actionRef} className="use-key" disabled={!!snack} onClick={()=>buy(food,true)}>{snack?"享用中":"现买现吃"}</button>
+          <button onClick={()=>buy(food)}><kbd>2</kbd> 打包</button>
+          <button onClick={()=>enterRoom(stallId(food))}><kbd>E</kbd> 进店</button>
+        </div>:
+        nearby.kind==="coaster"?<div className="nearby-action"><span>冰峰飞车 · 过山车</span><button className="use-key" ref={actionRef} onClick={()=>{
+          if(activityRef.current||launchTimer.current||boardingRef.current)return;
+          setSpeed(0);setCoasterView(0);activityRef.current="coaster";setActivity("coaster");chime();
+        }}>上车出发</button></div>:
         nearby.kind==="resident"?<div className="nearby-action"><span>{citizens[nearby.index!].name}</span><button ref={actionRef} className="use-key" onClick={()=>see(nearby.index!)}>对话</button></div>:
         nearby.kind==="carousel"?<div className="nearby-action"><span>星光旋转木马</span><button ref={actionRef} className="use-key" onClick={()=>{
           if(activityRef.current||boardingRef.current)return;
@@ -843,7 +985,7 @@ export default function MarketExperience() {
       {bagOpen && <div className="vendor-backdrop" onClick={()=>setBagOpen(false)}><section className="vendor-card bag-card" onClick={(event)=>event.stopPropagation()}><button className="vendor-close" onClick={()=>setBagOpen(false)}>×</button><div className="eyebrow">{language==="zh"?"冬日钱包":"YOUR WINTER WALLET"}</div><h3>{language==="zh"?`钱包 ${wallet} 金币 · 礼物背包`:`Wallet $${wallet} · Gift bag`}</h3><p>{language==="zh"?"滑雪、滑梯和与访客交谈都可以赚取集市币。每项活动每分钟可获得一次奖励。":"Earn market coins by skiing, riding the slide, and chatting. Activities reward once per minute."}</p><div className="gift-list">{gifts.length===0?<p>{language==="zh"?"还没有礼物，去小屋挑一件吧。":"No gifts yet. Pick one from a cabin."}</p>:gifts.map((gift)=><div className="gift-row" key={gift.id}><span>{gift.icon} {language==="zh"?gift.title:(vendorEnglish[vendors.findIndex(x=>x.title===gift.title)]??gift.title)}</span>{meals[vendors.findIndex(v=>v.title===gift.title)]&&<button disabled={socialBusy} className="eat" onClick={()=>eat(vendors.findIndex(v=>v.title===gift.title),gift)}>享用</button>}{peers.length>0?<select disabled={socialBusy} defaultValue="" onChange={(event)=>{if(event.target.value)sendGift(gift,event.target.value);}}><option value="" disabled>{language==="zh"?"送给朋友…":"Send to a friend…"}</option>{peers.map((peer)=><option key={peer.id} value={peer.id}>{peer.name}</option>)}</select>:<small>{language==="zh"?"朋友上线后可赠送":"Gift when friends are online"}</small>}</div>)}</div></section></div>}
 
       {cabin && cinemaGuest && <Suspense fallback={<div className="cabin-loading" role="status">{language==="zh"?"正在打开小屋…":"Opening cabin…"}</div>}>
-        <MarketCabin key={cabin} cabin={cabin} language={language} avatar={avatar} room={room} guest={cinemaGuest} wallet={wallet} onClose={closeCabin} checkout={checkoutCabin} />
+        <MarketCabin watching={!!table.state} onRead={()=>{closeCabin();table.sit(0)}} onSeat={i=>{if(i==null)table.set(null);else table.sit(i)}} key={cabin} cabin={cabin} language={language} avatar={avatar} room={room} guest={cinemaGuest} wallet={wallet} onClose={closeCabin} checkout={checkoutCabin} />
       </Suspense>}
       {boardOpen && cabinGuest && <Suspense fallback={null}>
         <MarketNoteBoard language={language} guest={cabinGuest} name={guestName} onClose={()=>setBoardOpen(false)} />
@@ -859,14 +1001,18 @@ export default function MarketExperience() {
             <h3 id="item-title">{language==="zh"?(meals[vendorIndex]??vendors[vendorIndex].title):vendorEnglish[vendorIndex]}</h3>
             <button type="button" className="order-close" aria-label={t.close} onClick={()=>setVendorIndex(null)}>×</button>
           </header>
-          <p>{language==="zh"?vendors[vendorIndex].description:descriptionEnglish[vendorIndex]}</p>
+          {vendorIndex>0?<div className="stall-chat">
+            <small>{language==="zh"?"摊主":"Vendor"}</small>
+            <p>{greeting(vendorIndex,asked,language==="en",descriptionEnglish[vendorIndex])}</p>
+            <button onClick={()=>setAsked(v=>!v)}><kbd>F</kbd> {language==="zh"?(asked?"再聊聊":"有什么推荐？"):(asked?"Back":"Your recommendation?")}</button>
+          </div>:<p>{language==="zh"?vendors[vendorIndex].description:descriptionEnglish[vendorIndex]}</p>}
           <div className="order-price">
             <strong>{prices[vendorIndex]} {language==="zh"?"金币":"coins"}</strong>
             <span>{language==="zh"?"余额":"Wallet"} {wallet}</span>
           </div>
           {wallet<prices[vendorIndex]?<p role="status">{language==="zh"?"金币不足，去参加游乐项目赚一些吧。":"Try an activity to earn more coins."}</p>:
           <footer>
-            {meals[vendorIndex]&&<button className="shop-food" aria-keyshortcuts="1" onClick={()=>{buy(vendorIndex,true);setVendorIndex(null)}}>{language==="zh"?"当场享用":"Enjoy now"}</button>}
+            {meals[vendorIndex]&&<button className="shop-food" disabled={!!snack} aria-keyshortcuts="1" onClick={()=>{buy(vendorIndex,true);setVendorIndex(null)}}>{language==="zh"?"当场享用":"Enjoy now"}</button>}
             <button className="shop-bag" aria-keyshortcuts="2" onClick={()=>{buy(vendorIndex);setVendorIndex(null)}}>{language==="zh"?"买入背包":"Pack to go"}</button>
           </footer>}
         </section>

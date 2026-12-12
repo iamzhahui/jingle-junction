@@ -1,6 +1,7 @@
 import * as T from "three";
 import { batchMarketScenery } from "./market-rendering";
 import { roundabout, outfits } from "./town";
+import { seatAvatar, saddleGrip } from "./market-avatar";
 import type { AvatarId } from "./market-scene";
 
 const tau=Math.PI*2;
@@ -41,11 +42,60 @@ export function buildPark(scene:T.Scene){
  drum(root,red,.42,6.34,.18);drum(root,gold,.065,6.88,1.1);
  ball(root,lit,0,7.48,0,.14);
  put(root,new T.BoxGeometry(1.28,.56,.05),red,.65,7.06,0);
- const horses:T.Group[]=[];
+ function sleigh(){
+   const bed=new T.Group();
+   const board=(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>put(bed,new T.BoxGeometry(w,h,d),m,x,y,z);
+   board(dark,0,-.112,0,1.676,.166,.966);
+   board(gold,0,-.046,0,1.69,.036,1.016);
+   board(red,0,.015,0,1.616,.093,.98);
+   board(navy,0,.095,0,1.445,.071,.917);
+   board(red,-.74,.308,0,.097,.493,1.012);
+   board(gold,-.74,.567,0,.106,.049,1.041);
+   for(const side of [-1,1]){
+     const z=side*.475;
+     board(red,0,.109,z,1.643,.243,.089);
+     board(gold,0,.042,z+side*.046,1.64,.026,.014);
+     pipe(bed,gold,[[-.738,.553,z],[-.56,.337,z],[-.29,.23,z],[.505,.23,z],[.764,.368,z]],.029);
+     ball(bed,red,-.598,.219,z,.204,.185,.045);
+     ball(bed,red,.663,.185,z,.17,.155,.051);
+     ball(bed,lit,.766,.364,z,.067);
+     ball(bed,gold,-.742,.568,z,.052);
+     for(let i=-3;i<=3;i++){
+       board(gold,i*.175,.132,z+side*.052,.061,.061,.015).rotation.z=Math.PI/4;
+     }
+     for(const x of [-.54,.55]){
+       board(navy,x,-.265,z*.72,.089,.204,.086);
+     }
+     pipe(bed,gold,[[-.92,-.325,.72*z],[-.68,-.358,.72*z],[.5,-.358,.72*z],[.887,-.31,.72*z],[.977,-.153,.72*z],[.888,-.092,.72*z]],.048);
+   }
+   batchMarketScenery(bed,[...bed.children],new Set(),new Set());
+   return bed;
+ }
+ const sled=sleigh();
+ const mounts:{horse:T.Group;pole:T.Mesh;support:T.Group;grip:T.Group;carriage:T.Group;irons:T.Group}[]=[];
+
  for(let i=0;i<8;i++){
    const a=i*tau/8,peg=new T.Group(),h=new T.Group();
    peg.position.set(Math.sin(a)*2.96,0,Math.cos(a)*2.96);peg.rotation.y=a;
-   drum(peg,gold,.046,2.34,3.9,-.25);rotor.add(peg);peg.add(h);horses.push(h);
+   const support=new T.Group();
+   const pole=drum(peg,gold,.039,2.34,3.9,.582);
+   rotor.add(peg);peg.add(support);support.add(h);
+   const grip=new T.Group();
+   drum(grip,gold,.023,0,.52).rotation.x=Math.PI/2;
+   for(const k of [-1,1])ball(grip,ivory,0,0,k*.255,.04);
+   drum(grip,gold,.026,0,.285,.144).rotation.z=Math.PI/2;
+   const carriage=i===0?sled:sled.clone();
+   support.add(grip,carriage);
+   const irons=new T.Group();
+   for(const s of [-1,1]){
+     pipe(h,dark,[[-.033,.324,s*.127],[-.034,.238,s*.239],[-.023,.175,s*.284]],.023);
+     put(irons,new T.BoxGeometry(.187,.022,.269),gold,.065,0,s*.388).rotation.z=-.198;
+     pipe(irons,gold,[[.057,.013,s*.514],[.057,.092,s*.514],[.032,.166,s*.482],
+        [.005,.187,s*.399],[-.023,.167,s*.285],[-.028,.013,s*.259]],.013);
+   }
+   batchMarketScenery(irons,[...irons.children],new Set(),new Set());
+   support.add(irons);
+   mounts.push({horse:h,pole,support,grip,carriage,irons});
    const coat=i%3===1?dark:ivory,saddle=i%2?navy:red;
    ball(h,coat,0,0,0,.69,.29,.24);
    ball(h,coat,.49,.28,0,.23,.48,.19).rotation.z=-.48;
@@ -55,7 +105,7 @@ export function buildPark(scene:T.Scene){
      ball(h,coat,.58,.825,k*.09,.054,.14,.046).rotation.z=.29;
      ball(h,navy,.76,.68,k*.149,.039);
      ball(h,gold,.73,.687,k*.17,.012);
-     pipe(h,gold,[[.94,.56,.15*k],[.62,.46,.21*k],[.07,.23,.24*k]],.016);
+     pipe(h,gold,[[.94,.56,.15*k],[.62,.46,.21*k],[.236,.312,.187*k]],.016);
      for(const f of [-1,1]){
        const x=f*.44,foot=x+f*.29+k*.14;
        pipe(h,coat,[[x,.02,k*.135],[x+f*.23,-.26,k*.155],[foot,-.62+k*f*.14,k*.16]],.086);
@@ -64,27 +114,49 @@ export function buildPark(scene:T.Scene){
    }
    for(let j=0;j<9;j++)ball(h,gold,.23+j*.041,.25+j*.061,0,.108,.121,.135);
    pipe(h,gold,[[-.46,.13,0],[-.79,.06,0],[-.96,-.25,0],[-1.14,-.36,0]],.094);
-   ball(h,saddle,-.05,.15,0,.35,.2,.27);ball(h,gold,-.05,.27,0,.285,.088,.275);
+   ball(h,gold,-.106,.21,0,.331,.14,.259);
+   ball(h,saddle,-.106,.242,0,.322,.124,.248);
+   ball(h,saddle,-.106,.337,0,.246,.032,.165);
  }
  // Bake only static pieces, before positioning the assembly.
  batchMarketScenery(root,[...root.children],new Set(),new Set());
  batchMarketScenery(lights,[...lights.children],new Set(),new Set());
  // Share eight rigid horse meshes with independently phased vertical movement.
- for (const horse of horses) {
+ for (const {horse} of mounts) {
    const parent=horse.parent!;parent.remove(horse);
    batchMarketScenery(horse,[...horse.children],new Set(),new Set());
    parent.add(horse);
  }
  root.add(rotor,lights);root.position.set(roundabout.x,0,roundabout.z);scene.add(root);
  const glow=new T.PointLight(0xffa139,24,10);glow.position.set(0,3.75,0);root.add(glow);
- return (seconds:number,festival:boolean,passenger?:T.Group)=>{
+ const saddleY=.369,seatX=-.106;
+ const passengerPoint=new T.Vector3();
+ return (seconds:number,festival:boolean,passenger?:T.Group,slot=0)=>{
    rotor.rotation.y=seconds*tau/12; lights.visible=festival;
    glow.intensity=festival?66+Math.sin(seconds*3)*9:26;
-   horses.forEach((h,i)=>{h.position.y=1.33+.235*Math.sin(seconds*2.62+i*Math.PI/2)});
-   if(passenger){
-     horses[0].getWorldPosition(passenger.position);
-     passenger.position.y+=.32;passenger.rotation.set(0,rotor.rotation.y+Math.PI/2,0);
-   }
+   const selected=T.MathUtils.euclideanModulo(Math.floor(slot),mounts.length);
+   const id:AvatarId=passenger?.userData.avatarMotion?.id??"visitor";
+   const carriageRide=id==="snowman"||id==="reindeer";
+   const size=carriageRide ? (id==="reindeer"?.815:.893) : id==="gingerbread"?1.115:1;
+   mounts.forEach(({horse,pole,support,grip,carriage,irons},i)=>{
+     const occupied=!!passenger&&i===selected;
+     const sledRide=occupied&&carriageRide;
+     support.position.y=1.338+(sledRide?.113:.197)*Math.sin(seconds*2.62+i*Math.PI/2);
+     pole.position.x=sledRide?-.739:.582;
+     horse.visible=grip.visible=irons.visible=!sledRide;
+     irons.position.y=occupied&&id==="gingerbread"?.132:.018;
+     carriage.visible=sledRide;
+     const bar=saddleGrip(occupied?id:"visitor");
+     grip.position.set(seatX+bar.forward*(occupied?size:1),saddleY+bar.height*(occupied?size:1),0);
+     if(!occupied||!passenger)return;
+     passenger.scale.setScalar(size);
+     passengerPoint.set(sledRide?0:seatX,sledRide?.13:saddleY,0);
+     support.localToWorld(passengerPoint);
+     if(passenger.parent)passenger.parent.worldToLocal(passengerPoint);
+     passenger.position.copy(passengerPoint);
+     seatAvatar(passenger,passengerPoint.y,"carousel");
+     passenger.rotation.set(0,rotor.rotation.y+i*tau/8+Math.PI/2,0);
+   });
  };
 }
 

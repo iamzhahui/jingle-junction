@@ -85,9 +85,7 @@ function stock(stage: THREE.Group, id: InteriorId, counter: number, rise: number
     red = 0xb52036,
     pine = 0x154438,
     walnut = 0x482318;
-  const index = Number(id.slice(5));
-  const colors = [0xa31d32, 0x27635b, 0x43598b, 0x955038, 0x802348];
-  const giftColor = colors[(index || 0) % colors.length];
+  const giftColor = id === "toyshop" ? 0x27635b : id === "vintage" ? 0x43598b : 0xa31d32;
   function make(
     parent: THREE.Group,
     shape: THREE.BufferGeometry,
@@ -124,8 +122,8 @@ function stock(stage: THREE.Group, id: InteriorId, counter: number, rise: number
 
   const steam: THREE.Mesh[] = [];
   const drink = id === "cocoa" || id === "lodge" || id === "restaurant";
-  const sweets = id === "bakery" || [2, 5, 7, 11, 12, 14].includes(index);
-  const book = id === "reading" || id === "stall8";
+  const sweets = id === "bakery";
+  const book = id === "reading";
   const ticket = id === "cinema";
   if (drink || sweets) {
     make(item, new THREE.CylinderGeometry(0.124, 0.114, 0.021, 26), cream, 0, 0.011, 0);
@@ -170,9 +168,8 @@ function stock(stage: THREE.Group, id: InteriorId, counter: number, rise: number
       const x = (i - 1) * 0.054,
         z = i === 1 ? -0.034 : 0.018;
       const radius = i === 1 ? 0.063 : 0.049;
-      make(item, round, index === 7 ? red : 0xce7635, x, 0.069, z, radius, 0.047, 0.053);
-      if (index === 7) make(item, cube, 0x875933, x, 0.132, z, 0.007, 0.068, 0.007);
-      else make(item, round, cream, x, 0.108, z, 0.039, 0.016, 0.043);
+      make(item, round, 0xce7635, x, 0.069, z, radius, 0.047, 0.053);
+      make(item, round, cream, x, 0.108, z, 0.039, 0.016, 0.043);
       make(item, round, red, x, 0.125, z, 0.016, 0.014, 0.016);
     }
   } else {
@@ -228,9 +225,8 @@ export function shopkeeper(
   tick: (dt: number, time: number, player: THREE.Vector3, ordering: boolean, sales: number) => void;
   dispose: () => void;
 } {
-  const small = id.startsWith("stall");
-  const counter = small ? 0.822 : 1.104;
-  const rise = small ? 0 : 0.203;
+  const counter = 1.104;
+  const rise = 0.203;
   const home = host.position.clone();
   home.x = 0;
   const stage = new THREE.Group();
@@ -239,7 +235,7 @@ export function shopkeeper(
   stage.name = "Serving station";
   room.add(stage);
   host.position.set(0, home.y + rise, home.z);
-  const restZ = small ? 0.39 : 0.424;
+  const restZ = 0.424;
   // The right glove grips the handle; the left supports the porcelain.
   const handleOffset = id === "cocoa" || id === "restaurant" || id === "lodge" ? 0.022 : 0;
   const { item, animate } = stock(stage, id, counter, rise, restZ + 0.066);

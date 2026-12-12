@@ -463,8 +463,7 @@ export function furnish(room:THREE.Group,id:Place,addBlock:Block):Tick {
       add("cushion",0,.445,.067,.878,.276,.948,c,"felt");
       add("cushion",0,.862,-.399,1.04,1.105,.294,c,"felt",[-.074,0,0]);
       for(let i=-1;i<=1;i++)for(let j=0;j<2;j++)ball(.235*i,.958+j*.213,-.261-j*.013,.027,brass,"brass");
-      add("cushion",-.11,.819,-.093,.69,.452,.217,pearl,"felt",[-.27,0,.095]);
-      box(-.11,.81,.023,.188,.195,.022,main,"felt",[-.27,0,.747]);
+
     });
   }
   function tableSetting(x:number,z:number,withRoast=false){
@@ -472,6 +471,7 @@ export function furnish(room:THREE.Group,id:Place,addBlock:Block):Tick {
     box(x,.9,z,.521,.019,1.386,accent,"felt");
     for(const s of [-1,1]){
       armchair(x+s*1.478,z,-s*Math.PI/2,main);
+      if(s===-Math.sign(x))continue;
       const xx=x+s*.572;
       cyl(xx,.924,z,.246,.048,pearl);
       ring(xx,.95,z,.217,brass,"brass",true);
@@ -528,9 +528,9 @@ export function furnish(room:THREE.Group,id:Place,addBlock:Block):Tick {
   function readingCorner(x:number,c:number){
     rug(x,1.81,3.353,4.761,c);
     for(const s of [-1,1])armchair(x,1.74+s*1.42,s===1?Math.PI:0,c);
-    plinth(x,1.735,.524,.58,mahogany);
-    cup(x+.207,.582,1.78,pearl,true);
-    bookFlat(x-.181,.58,1.782);
+    const reserved=(id==="reading"&&x<0)||id==="lodge";
+    plinth(x,1.735,reserved?.65:.524,.58,mahogany);
+    if(!reserved){cup(x+.207,.582,1.78,pearl,true);bookFlat(x-.181,.58,1.782);}
     local(x+Math.sign(x)*1.1,0,1.73,0,()=>{
       block(0,0,.5,.5);
       cyl(0,.727,0,.035,1.45,brass,"brass");

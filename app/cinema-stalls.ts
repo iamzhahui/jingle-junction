@@ -123,13 +123,13 @@ function plaque(stall: THREE.Group, paint: number) {
   label.material.dispose();
 }
 
-export function dressStall(stall: THREE.Group, index: number): void {
+export function dressStall(stall: THREE.Group, index: number,food=false): void {
   const { piece, finish } = decorations(stall);
   const accent = [0x9c1f2a, 0x104632, 0x59253c, 0x1b3c52, 0x72221f][index % 5];
   const contrast = index % 2 ? 0xa81d25 : 0x15412f;
   let seed = 741 + 43 * index;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  plaque(stall, accent);
+  if(!food)plaque(stall, accent);
 
   // Solid recessed counter, plinth, paneled pilasters and under-counter trim.
   piece("plank", walnut, 0, 0.121, 0, 2.71, 0.242, 1.55);
@@ -147,7 +147,7 @@ export function dressStall(stall: THREE.Group, index: number): void {
     }
     piece("plank", amber, x, 0.61, 0.776, 0.156, 0.156, 0.014, 0, 0, true);
   }
-  piece("plank", walnut, 0, 2.245, 1.138, 1.92, 0.455, 0.092);
+  if(!food)piece("plank", walnut, 0, 2.245, 1.138, 1.92, 0.455, 0.092);
   for (const s of [-1, 1]) {
     piece("plank", gold, s * 0.65, 2.421, 1.115, 0.018, 0.43, 0.024);
     piece("plank", walnut, s * 1.245, 1.774, 0.68, 0.152, 1.72, 0.164);

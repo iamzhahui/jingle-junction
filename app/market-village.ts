@@ -386,8 +386,6 @@ export function buildMarketFestoon(scene:THREE.Scene) {
   const edge=surface(0x244035), red=lit(0xff572f), golden=lit(0xffad3c);
   const bulb=new THREE.SphereGeometry(.09,8,6);
   const spans=[
-    [[-4.48,4.8,13.2],[4.48,4.8,13.2]],
-    [[-4.5,4.7,25],[4.5,4.7,25]],
     [[-4.5,4.8,-19],[4.5,4.8,-19]],
     [[-4.5,4.85,-29],[4.5,4.85,-29]],
     [[-18.9,4.1,-.6],[-18.9,4.1,5.65]],

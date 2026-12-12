@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from "three";
 import { CABINS } from "../lib/market-cabins";
 import {
-  BOARD_SITE, ENTRY_Z, FOUNTAIN_SITE, MARKET_FENCES, MARKET_STALLS,
+  garlandPosts,BOARD_SITE, ENTRY_Z, FOUNTAIN_SITE, MARKET_FENCES, MARKET_STALLS,
   PLAZA_RADIUS, SLIDE_SITE, WHEEL_X, WHEEL_Z,
 } from "./market-landmarks";
 import { skiCenter, SKI_START_Z, SKI_END_Z } from "./market-attractions";
@@ -52,7 +52,7 @@ function sweep(o: Obstacle, x: number, z: number, dx: number, dz: number, radius
   hit.nz = (-nx*o.s + nz*o.c)/r;
 }
 
-export function createCollision(trees: readonly (readonly number[])[], benches: readonly (readonly number[])[]) {
+export function createCollision(trees: readonly (readonly number[])[], benches: readonly (readonly number[])[], rideBlocks:readonly (readonly number[])[] = []) {
   // Four-metre spatial buckets keep walking, follow cameras and path queries
   // independent of the number of pines or decorations in the whole market.
   const cell = 4;
@@ -81,6 +81,7 @@ export function createCollision(trees: readonly (readonly number[])[], benches: 
       box(x+c*u+s*v,z-s*u+c*v,w,d,yaw,tall);
   }
 
+  for(const [x,z,hx,hz] of rideBlocks)box(x,z,hx*2,hz*2);
   for (const {x,z,yaw,id} of CABINS) {
     const bay = id==="restaurant", cinema = id==="cinema";
     const w = bay ? 8.1 : cinema ? 7.3 : 5.7;
@@ -118,14 +119,15 @@ export function createCollision(trees: readonly (readonly number[])[], benches: 
     }
   }
   for(let i=0;i<18;i++) {
+    if(i===5)continue;
     const a=(i+.36)*Math.PI/9;
     disc(Math.cos(a)*(PLAZA_RADIUS-.42),Math.sin(a)*(PLAZA_RADIUS-.42),.14);
   }
-  for(const x of [-4.51,4.51]) for(const z of [19,25,32,39,-19,-25,-31,-35]) disc(x,z,.14);
+  for(const s of [-1,1])for(const z of garlandPosts(s))disc(s*4.65,z,.12);
+  for(const x of [-4.51,4.51]) for(const z of [39,-19,-25,-31,-35]) disc(x,z,.14);
   for(const x of [-27,-22,-17,17,22,27]) for(const z of [-.27,5.28]) disc(x,z,.14);
   for(const [x,z] of [[-22,-6.2],[-25,-10.2],[3.6,-32.1],[-9.5,-35.2],[32.8,13.5],[-2.65,46.9],[2.65,46.9]]) disc(x,z,.14);
   for(const side of [-1,1]) {
-    disc(side*4.48,13.2,.092);
     disc(side*4.5,-29,.092);
   }
   for(const [x,a,b] of [[-18.9,-.6,5.65],[18.85,-.58,5.58],[-25.5,-.58,5.58],[25.45,-.58,5.56]]) {

@@ -201,3 +201,38 @@ export function stepSound() {
   crunch(now + 0.012, 3800, 0.041, 0.165);
   crunch(now + 0.068, 2150, 0.037, 0.19);
 }
+
+// Rail joints pass the wheels at a rate proportional to the train's speed.
+export function railSound(){
+  let wind:AudioBufferSourceNode|undefined;
+  let tone:BiquadFilterNode|undefined;
+  let volume:GainNode|undefined;
+  let next=0;
+  const stop=()=>{
+    if(!wind||!volume)return;
+    const t=wind.context.currentTime;
+    volume.gain.setTargetAtTime(0,t,.045);
+    wind.stop(t+.3);wind=undefined;
+  };
+  return {stop,update(speed:number){
+    if(!studio||studio.ctx.state!=="running")return;
+    const {ctx,master,snow}=studio;
+    const t=ctx.currentTime;
+    if(!wind){
+      wind=ctx.createBufferSource();wind.buffer=snow;wind.loop=true;
+      tone=ctx.createBiquadFilter();tone.type="lowpass";
+      volume=ctx.createGain();volume.gain.value=0;
+      wind.connect(tone).connect(volume).connect(master);wind.start();
+    }
+    tone!.frequency.setTargetAtTime(190+speed*48,t,.13);
+    volume!.gain.setTargetAtTime(.034+speed*.007,t,.18);
+    wind.playbackRate.setTargetAtTime(.63+.039*speed,t,.1);
+    if(t>next&&speed>.5){
+      const knock=ctx.createOscillator(),env=ctx.createGain();
+      knock.frequency.value=115;knock.frequency.exponentialRampToValueAtTime(41,t+.077);
+      env.gain.value=.077;env.gain.exponentialRampToValueAtTime(.001,t+.092);
+      knock.connect(env).connect(master);knock.start(t);knock.stop(t+.11);
+      next=t+Math.min(.68,1.72/speed);
+    }
+  }};
+}

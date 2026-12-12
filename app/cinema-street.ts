@@ -66,7 +66,7 @@ export function street(scene:T.Scene,targets:T.Object3D[],actors:Map<string,T.Gr
  print(0,0,13,13);print(roundabout.x,roundabout.z,12,12);
  const halo=new T.SpriteMaterial({map,color:0xffac4e,blending:T.AdditiveBlending,depthWrite:false,opacity:.5});
 
- for(const z of [19,25,32,39,-19,-25,-31,-35])for(const x of [-4.51,4.51]){
+ for(const z of [39,-19,-25,-31,-35])for(const x of [-4.51,4.51]){
    const s=new T.Sprite(halo);s.position.set(x,3.21,z+.17);s.scale.setScalar(2.8);scene.add(s);s.layers.enable(3);
  }
  for(const [x,z] of [[-4,23],[4,22],[0,30],[0,15]]){

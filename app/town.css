@@ -193,3 +193,80 @@
   .live-shop .cabin-products{gap:5px}
   .live-shop .cabin-products article{padding:5px}
 }
+.ride-hud{position:absolute;z-index:7;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff8ea;display:flex;align-items:center;gap:16px;white-space:nowrap;font-size:14px;text-shadow:0 1px 3px #000,0 0 6px #0009}
+.ride-hud button{background:none;border:0;border-left:1px solid #fff7;padding:5px 0 5px 15px;color:#ffe0a2;text-shadow:inherit}
+.market-shell:is([data-activity="slide"],[data-activity="carousel"]) :is(.chat-toggle,.mobile-stick){display:none}
+.market-shell[data-meal] .ticket-tools::before,.market-shell[data-meal] :is(.room-title,.town-tools,.chat-toggle,.hud-actions>:not(.ticket-tools),.group-invitation){display:none!important}
+.market-shell .dining-ui{position:absolute;z-index:14;right:24px;bottom:28px;color:#fff4e4;max-height:calc(100dvh - 94px);overflow:auto;border:1px solid #efd29e67;background:#111e30f2;padding:16px 18px;border-radius:18px;width:min(302px,36vw);font-size:14px;box-shadow:0 10px 28px #0003}
+.dining-ui header,.dining-ui footer,.table-select,.dish-list button{display:flex;align-items:center;gap:9px}
+.dining-ui header{justify-content:space-between}
+.dining-ui header strong{font:700 19px "Songti SC",serif}
+.dining-ui header span,.dish-list b{color:#ffda92;font-size:13px}
+.dining-ui button{background:none;border:0;color:inherit;padding:8px 0;font:inherit;text-align:left}
+.dining-ui kbd{opacity:.7;font:12px ui-monospace,monospace}
+.dining-ui .dish-list{margin-top:12px}
+.dish-list button{border-top:1px solid #fff2;min-height:41px;width:100%}
+.dining-ui button:hover,.dining-ui button[aria-pressed="true"]{color:#f9cd79}
+.dish-list button:disabled{opacity:.45;cursor:not-allowed}
+.dish-list b{font-weight:500;margin-left:auto}
+.table-select{gap:14px;justify-content:center;padding-top:8px}
+.table-select button[aria-pressed="true"]{border-bottom:1px solid #e9b754}
+.dining-ui footer{justify-content:flex-end;gap:16px}
+.dining-ui .primary{background:#ffdb93;color:#392013;border-radius:16px;padding:8px 19px;font-weight:600}
+.dining-ui button.primary:hover{color:#542b11}
+.dining-ui footer button:not(.primary){opacity:.84;font-size:13px}
+.dining-ui p{margin:12px 0;color:#f8d596}
+.market-shell .room-service button.sit-here{background:transparent;color:#ffdda1;white-space:nowrap}
+@media(max-width:760px){
+ .market-shell .dining-ui{left:50%;bottom:max(10px,env(safe-area-inset-bottom));right:auto;transform:translateX(-50%);width:min(430px,94vw);padding:12px 15px}
+ .dining-ui .dish-list{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:6px;font-size:13px}
+ .dining-ui header strong{font-size:16px}
+ .dining-ui .dish-list kbd,.market-shell .ride-hud kbd,.market-shell .room-service kbd,.dining-ui footer kbd{display:none}
+ .market-shell .room-service{flex-wrap:wrap;max-width:calc(100% - 132px)}
+ .market-shell .room-service button{font-size:13px}
+ .table-select{padding-top:3px}
+}
+.market-shell .food-offer{bottom:max(56px,env(safe-area-inset-bottom));border:1px solid #fddcb552;background:#121c27e6;gap:10px;white-space:nowrap;padding:7px 10px 7px 17px}
+.market-shell .food-offer button{padding:9px 13px}
+.market-shell .food-offer button:not(.use-key){background:none;color:#fff1d8;min-width:0;padding:8px 5px}
+.market-shell .food-offer kbd{opacity:.8;font-size:12px}
+.snack-now{position:absolute;pointer-events:none;z-index:6;bottom:21px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#fff7da;font-size:14px;text-shadow:0 1px 3px #101827,0 0 5px #08101e}
+.market-shell[data-activity="coaster"] :is(.chat-toggle,.mobile-stick,.task-pin){display:none}
+.market-shell[data-activity="coaster"] .ride-hud{font-variant-numeric:tabular-nums}
+.fair-grid i{font-style:normal}
+@media(max-width:900px){
+ .market-shell .food-offer{bottom:max(61px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:4px 8px 4px 10px;gap:7px;width:max-content;max-width:calc(100vw - 16px)}
+ .market-shell .food-offer button{padding:8px 10px;font-size:12px}
+ .market-shell .food-offer kbd{display:none}
+ .snack-now{left:14px;bottom:119px;transform:none;font-size:12px}
+ .ride-hud{gap:10px;font-size:12px}
+}
+
+/* Street sellers stay in the scene while chatting. */
+.order-slip .stall-chat{margin:12px 0 9px}
+.order-slip .stall-chat small{color:#845027;font-weight:600;letter-spacing:.12em}
+.order-slip .stall-chat p{margin:5px 0 2px;line-height:1.65}
+.order-slip .stall-chat button{padding:6px 0;color:#165848;background:none;border:none;font:600 14px/1.5 "PingFang SC",system-ui,sans-serif;cursor:pointer}
+.order-slip .stall-chat button:hover{text-decoration:underline}
+.market-shell .bench-tools{
+  position:absolute;z-index:8;bottom:max(53px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;white-space:nowrap;gap:clamp(4px,2vw,28px)
+}
+.market-shell .bench-tools button{
+  border:0;padding:11px 6px;cursor:pointer;background:none;color:#fff7e3;font:600 15px/1.3 "PingFang SC",system-ui,sans-serif;
+  text-shadow:0 1px 2px #091324,0 1px 6px #091324,0 1px 12px #091324
+}
+.market-shell .bench-tools button:hover,.market-shell .bench-tools kbd{color:#ffdd94}
+.market-shell .bench-tools kbd,.stall-chat kbd{font:700 14px ui-monospace,monospace;padding-right:3px}
+.market-shell .stair-hint{pointer-events:none}
+@media(max-width:900px){
+ .market-shell .bench-tools{bottom:max(60px,env(safe-area-inset-bottom))}
+ .market-shell .bench-tools button{font-size:14px}
+ .market-shell .bench-tools kbd,.stall-chat kbd{display:none}
+ .market-shell .stair-hint{white-space:normal;line-height:1.4;padding:8px 12px}
+ .order-slip .stall-chat{margin:6px 0}
+}
+@media(max-width:420px){
+ .market-shell .street-offer{white-space:normal;gap:4px}
+ .market-shell .street-offer span{max-width:32vw;line-height:1.45}
+}

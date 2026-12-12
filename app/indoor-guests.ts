@@ -21,14 +21,14 @@ function cast(id:InteriorId):Cue[] {
   switch(id) {
     case "restaurant":return [
       seated("dine",-4.91,-1.945,Math.PI/2),
-      seated("sip",-2.19,-1.945,-Math.PI/2),
+
       seated("dine",4.91,-1.945,-Math.PI/2),
       seated("sip",-4.91,2.37,Math.PI/2),
       walk("browse",[2.36,.44,3.4,2.27],[4.69,.68,4,2.27]),
     ];
     case "cocoa":return [
       seated("sip",4.91,1.881,-Math.PI/2),
-      seated("dine",2.21,1.881,Math.PI/2),
+
       seated("book",-3.504,.45,0),
       walk("warm",[-3.47,-1.48,-3.6,-2.8]),
       walk("browse",[2.42,-.74,3.4,-2.7],[4.62,-.34,3.87,-2.7]),

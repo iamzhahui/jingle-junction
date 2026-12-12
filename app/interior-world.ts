@@ -1,7 +1,9 @@
 import * as T from "three";
+import {streetSnack} from "./street-snack";
+import type {SnackOrder} from "../lib/market-stalls";
+import {installSeating,type Sitting} from "./seating";
 import {furnish} from "./interior-furnish";
-import {kiosk} from "./kiosk";
-import {kioskStreet,kioskGuest,seller} from "./kiosk-life";
+import {seller} from "./kiosk-life";
 import {guests} from "./indoor-guests";
 import {shopkeeper} from "./shopkeeper";
 import {buildAvatar,disposeAvatar,poseAvatar} from "./market-avatar";
@@ -14,8 +16,12 @@ import type {CastId} from "./market-avatar-skin";
 import {batchMarketScenery} from "./market-rendering";
 
 export type InteriorId=CabinId|"cocoa"|"lodge"|`stall${number}`;
-export type Visit={id:InteriorId;name:string};
-export type Portal={ordering:boolean;sales:number;request:Visit|null;exit:boolean;service:()=>void;ready:boolean;atExit:boolean};
+export type Visit={id:CabinId|"cocoa"|"lodge";name:string};
+export const isStall=(id:InteriorId):id is `stall${number}`=>id.startsWith("stall");
+export type Portal={
+  talking?:number|null; sale?:{index:number;serial:number;until?:number};
+  gesture?:"wave"|"stretch";slideReady?:boolean;slideQueued?:boolean;
+  snack:SnackOrder|null;finishSnack:()=>void;coasterView:number;speed:(v:number)=>void;sitting:Sitting|null;sit:(i:number)=>void;ordering:boolean;sales:number;request:Visit|null;exit:boolean;service:()=>void;ready:boolean;atExit:boolean};
 export const stallId=(i:number):InteriorId=>i===0?"cocoa":`stall${i}`;
 export const vendorFor=(id:InteriorId)=>id==="cocoa"?0:id.startsWith("stall")?Number(id.slice(5)):null;
 export const serviceNames={
@@ -122,54 +128,49 @@ const proportions:Record<string,number>={cinema:.79,restaurant:.79,lodge:.70,coc
 export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>void){
  const {id}=visit;
  const index=vendorFor(id);
- const small=index!==null&&index>0;
- const scale=small?1:proportions[id]??.73;
+ const scale=proportions[id]??.73;
  const scene=new T.Scene();
- const camera=new T.PerspectiveCamera(small?42:68,1,.046,80);
+ const camera=new T.PerspectiveCamera(68,1,.046,80);
  const space=new T.Group(),room=new T.Group(),decor=new T.Group();
  space.scale.set(scale,1,scale);
  scene.add(space);space.add(room,decor);
  const exitHits:T.Object3D[]=[];
  const blocks:number[][]=[];
  const block:Block=(...bounds)=>blocks.push(bounds);
- const street=small?kioskStreet(scene):null;
- if(!small){
-   shell(room,visit,exitHits);
-   batchMarketScenery(room,room.children.slice(),new Set(),new Set(exitHits));
- }
- const tick=small?kiosk(decor,index,visit.name,block,exitHits):furnish(decor,id as CabinId|"cocoa"|"lodge",block);
+ shell(room,visit,exitHits);
+ batchMarketScenery(room,room.children.slice(),new Set(),new Set(exitHits));
+ const tick=furnish(decor,id,block);
  const actor=buildAvatar(avatar,"");
+ const held=streetSnack(actor);
  const owner=seller(index??3,avatar,hosts[id]);
  const host=buildAvatar(owner,"");
  actor.scale.set(1/scale,1,1/scale);host.scale.copy(actor.scale);
- host.position.set(0,0,small?-1.09:-4.64);
+ host.position.set(0,0,-4.64);
  block(0,host.position.z,.4/scale,.27/scale);
  space.add(actor,host);
  const merchant=shopkeeper(space,host,id,scale);
+ const tables=installSeating(space,id,scale,blocks,avatar);
  const fixedCount=blocks.length;
- const patrons=small?kioskGuest(space,index,avatar,owner,blocks):guests(space,id,avatar,blocks,scale);
+ const patrons=guests(space,id,avatar,blocks,scale);
  const wear=dress(actor,avatar);
- actor.position.set(small?-.68:0,0,small?.83:3.05);actor.rotation.y=small?2.81:Math.PI;
- scene.background=new T.Color(small?0x203149:0x34271f);
- scene.add(new T.HemisphereLight(small?0xbad8ff:0xffebcd,0xc89874,small?1.09:1.37));
- const lighting=small?
-   [[-.94,2.12,.42,7.2,0xffc789],[1.2,2.29,.16,6.8,0xffba73],[0,2.42,3,6.2,0xd5eaff]]:
-   [[0,3.45,-1.7,29,0xffd097],[0,3.52,2.28,32,0xffcf86],[3,2.6,-3.7,13,0xffb675],[-4,2.8,0,16,0xd4e8ff]];
+ actor.position.set(0,0,3.05);actor.rotation.y=Math.PI;
+ scene.background=new T.Color(0x34271f);
+ scene.add(new T.HemisphereLight(0xffebcd,0xc89874,1.37));
+ const lighting=[[0,3.45,-1.7,29,0xffd097],[0,3.52,2.28,32,0xffcf86],[3,2.6,-3.7,13,0xffb675],[-4,2.8,0,16,0xd4e8ff]];
  for(const [x,y,z,power,col] of lighting){
-   const light=new T.PointLight(col,power,small?5:10,2);light.position.set(x,y,z);space.add(light);
+   const light=new T.PointLight(col,power,10,2);light.position.set(x,y,z);space.add(light);
  }
  const pad=(avatar==="reindeer"?.54:.352)/scale;
  const clear=(x:number,z:number)=>{
-   if(small){
-     if(Math.abs(x)>1.73-pad||z<-.25+pad||z>1.545-pad*.6)return false;
-   }else if(Math.abs(x)>5.67-pad||Math.abs(z)>5.67-pad)return false;
+   if(Math.abs(x)>5.67-pad||Math.abs(z)>5.67-pad)return false;
    return !blocks.some(([cx,cz,w,d])=>Math.abs(cx-x)<w+pad&&Math.abs(cz-z)<d+pad);
  };
  const floor=new T.Plane(new T.Vector3(0,1,0),0);
  const dest=actor.position.clone(),aim=new T.Vector3(),delta=new T.Vector3();
  const ray=new T.Raycaster();
- const view={yaw:0,pitch:.305,distance:small?4.1:3.75};
- const nearExit=()=>actor.position.z>(small?1.055:4.38)&&Math.abs(actor.position.x)<(small?.96:1.27);
+ const view={yaw:0,pitch:.305,distance:3.75};
+ const nearExit=()=>actor.position.z>4.38&&Math.abs(actor.position.x)<1.27;
+ let occupied=false,pan=0;
  let walkingOut=false,lastSales=0,deliveryUntil=-1,focus=0;
  const pos=actor.position;
  const shadowMat=new T.MeshBasicMaterial({color:0x200e14,transparent:true,opacity:.32,depthWrite:false});
@@ -177,26 +178,42 @@ export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>v
  return {
    nearExit,
    orbit:view,
-   tap:(pointer:T.Vector2)=>{
+   tap:(pointer:T.Vector2,portal:Portal)=>{
+     if(occupied||portal.ordering||portal.sitting)return;
      ray.setFromCamera(pointer,camera);
+     const chair=ray.intersectObjects(tables.hits,false)[0];
+     if(chair){portal.sit(chair.object.userData.seat);return}
      if(ray.intersectObjects(exitHits,false).length){exit();return}
      const p=ray.ray.intersectPlane(floor,new T.Vector3());
      if(!p)return;
      p.divideScalar(scale);
-     if(p.z<(small?.05:-3)||Math.abs(p.x)>(small?1.6:5.6)){service();return}
-     if(p.z>(small?1.24:4.5)&&Math.abs(p.x)<1.25){exit();return}
+     if(p.z<-3||Math.abs(p.x)>5.6){service();return}
+     if(p.z>4.5&&Math.abs(p.x)<1.25){exit();return}
      if(clear(p.x,p.z))dest.copy(p);else service();
    },
-   draw:(renderer:T.WebGLRenderer,control:GameInput,dt:number,now:number,ratio:number,cape:number,ordering:boolean,sales:number)=>{
+   draw:(renderer:T.WebGLRenderer,control:GameInput,dt:number,now:number,ratio:number,cape:number,ordering:boolean,sales:number,sitting:Sitting|null,portal:Portal)=>{
+     if(sitting){
+       held.tick(0,portal.snack,true);
+       if(!occupied){dest.copy(pos);pan=0}
+       occupied=true;lastSales=sales;focus=0;deliveryUntil=-1;
+       shadow.visible=false;wear(cape,now,true);
+       if(control.recenter){pan=0;control.recenter=false}
+       pan=T.MathUtils.clamp(pan+(control.yaw??0)*dt*1.3,-.88,.88);
+       tables.sit(actor,sitting,dt,camera,ratio,pan);
+       poseAvatar(host,0,dt);
+       merchant.tick(dt,now,pos,sitting.phase==="preparing",sales);
+       patrons.tick(dt,now,pos);tick(now);
+       renderer.render(scene,camera);return;
+     }
+     if(occupied){
+       tables.stand(actor);dest.copy(pos);occupied=false;
+       if(!clear(pos.x,pos.z)){pos.set(0,0,3.05);dest.copy(pos)}
+       if(camera.view?.enabled)camera.clearViewOffset();
+     }
      if(control.stop||ordering){dest.copy(pos);control.stop=false}
-     if(control.recenter){view.yaw=small?0:actor.rotation.y-Math.PI;view.pitch=.305;control.recenter=false}
+     if(control.recenter){view.yaw=actor.rotation.y-Math.PI;view.pitch=.305;control.recenter=false}
      view.yaw+=(control.yaw??0)*dt*1.98;
      view.pitch=T.MathUtils.clamp(view.pitch+(control.pitch??0)*dt,-.12,.72);
-     if(small){
-       view.yaw=T.MathUtils.clamp(view.yaw,-.36,.44);
-       view.pitch=T.MathUtils.clamp(view.pitch,.04,.62);
-       view.distance=T.MathUtils.clamp(view.distance,3.35,4.9);
-     }
      if(lastSales!==sales){lastSales=sales;deliveryUntil=now+3.08}
      const c=Math.cos(view.yaw),s=Math.sin(view.yaw);
      delta.set(control.x*c+control.z*s,0,control.z*c-control.x*s);
@@ -204,7 +221,7 @@ export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>v
      if(!manual)delta.subVectors(dest,pos);
      if(manual)deliveryUntil=-1;
      const dist=delta.length();
-     const step=Math.min((small?1.44:control.sprint?4.6:2.96)*dt/scale,dist);
+     const step=Math.min((control.sprint?4.6:2.96)*dt/scale,dist);
      let moved=0;
      if(dist>.028&&!ordering){
        delta.multiplyScalar(step/dist);
@@ -214,7 +231,7 @@ export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>v
        moved=Math.hypot(pos.x-x,pos.z-z);
        if(manual||moved<.0001)dest.copy(pos);
        actor.rotation.y=Math.atan2(delta.x,delta.z);
-       if(!walkingOut&&manual&&nearExit()&&pos.z>(small?1.151:4.86)&&delta.z>.002){
+       if(!walkingOut&&manual&&nearExit()&&pos.z>4.86&&delta.z>.002){
          walkingOut=true;exit();
        }
      }
@@ -223,44 +240,39 @@ export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>v
      poseAvatar(actor,moved*scale,dt);poseAvatar(host,0,dt);
      merchant.tick(dt,now,pos,ordering,sales);
      patrons.tick(dt,now,pos);
-     shadow.position.set(pos.x,small?.023:.043,pos.z);
+     shadow.position.set(pos.x,.043,pos.z);
      camera.aspect=ratio;
      const serving=ordering||deliveryUntil>now;
      focus=T.MathUtils.damp(focus,Number(serving),7,dt);
      const mobile=window.innerWidth<=960&&window.innerHeight>530;
      const shift=mobile?0:.31*focus;
-     if(small){
-       const yaw=view.yaw+.082;
-       const radius=(view.distance-.98*focus)*Math.max(1,1.06/ratio);
-       camera.position.set(Math.sin(yaw)*radius,1.84+view.pitch*1.65-.41*focus,Math.cos(yaw)*radius);
-       aim.set(shift*2.44,1.28+.12*focus,-.25);
-       // At the counter the exchange is seen from the buyer's side.
-       actor.visible=focus<.26;
-       street?.(now,dt);
-     }else{
-       const h=Math.max(0,Math.sin(view.pitch)*view.distance);
-       const dx=s*view.distance,dz=c*view.distance;
-       const bound=(v:number,d:number)=>Math.abs(d)<.0001?1:(Math.sign(d)*5.40-v)/d;
-       let factor=Math.max(0,Math.min(1,bound(pos.x,dx),bound(pos.z,dz)));
-       for(let i=0;i<fixedCount;i++){
-         const [x,z,hx,hz]=blocks[i];
-         if(Math.abs(x)<2.75&&Math.abs(z)<4.4)continue;
-         const u=(x-pos.x)/(dx||1e-8),v=(z-pos.z)/(dz||1e-8);
-         const ex=(hx+.14)/Math.max(1e-8,Math.abs(dx)),ez=(hz+.14)/Math.max(1e-8,Math.abs(dz));
-         const entry=Math.max(u-ex,v-ez);
-         if(entry>=0&&entry<Math.min(u+ex,v+ez))factor=Math.min(factor,entry);
-       }
-       const back=view.distance*factor*scale;
-       actor.visible=back>1.1&&focus<.25;
-       camera.position.set((pos.x+dx*factor)*scale,back>1.1?Math.min(4.26,1.46+h+.36*(1-factor)):1.58,(pos.z+dz*factor)*scale);
-       aim.set((pos.x-2.1*s)*scale,back>1.1?1.19-view.pitch*.65:1.56-view.pitch,(pos.z-2.1*c)*scale);
-       if(focus>.001){
-         camera.position.lerp(delta.set(-.26,1.87,-1.18*scale),focus);
-         aim.lerp(delta.set(shift*2.39,1.43,-4.6*scale),focus);
-       }
+     const h=Math.max(0,Math.sin(view.pitch)*view.distance);
+     const dx=s*view.distance,dz=c*view.distance;
+     const bound=(v:number,d:number)=>Math.abs(d)<.0001?1:(Math.sign(d)*5.40-v)/d;
+     let factor=Math.max(0,Math.min(1,bound(pos.x,dx),bound(pos.z,dz)));
+     for(let i=0;i<fixedCount;i++){
+       const [x,z,hx,hz]=blocks[i];
+       if(Math.abs(x)<2.75&&Math.abs(z)<4.4)continue;
+       const u=(x-pos.x)/(dx||1e-8),v=(z-pos.z)/(dz||1e-8);
+       const ex=(hx+.14)/Math.max(1e-8,Math.abs(dx)),ez=(hz+.14)/Math.max(1e-8,Math.abs(dz));
+       const entry=Math.max(u-ex,v-ez);
+       if(entry>=0&&entry<Math.min(u+ex,v+ez))factor=Math.min(factor,entry);
      }
+     const back=view.distance*factor*scale;
+     actor.visible=back>1.1&&focus<.25;
+     camera.position.set((pos.x+dx*factor)*scale,back>1.1?Math.min(4.26,1.46+h+.36*(1-factor)):1.58,(pos.z+dz*factor)*scale);
+     aim.set((pos.x-2.1*s)*scale,back>1.1?1.19-view.pitch*.65:1.56-view.pitch,(pos.z-2.1*c)*scale);
+     if(focus>.001){
+       camera.position.lerp(delta.set(-.26,1.87,-1.18*scale),focus);
+       aim.lerp(delta.set(shift*2.39,1.43,-4.6*scale),focus);
+     }
+     if(portal.snack&&actor.visible&&!serving&&moved<.002){
+       const face=Math.atan2(camera.position.x-pos.x*scale,camera.position.z-pos.z*scale);
+       actor.rotation.y+=Math.atan2(Math.sin(face-actor.rotation.y),Math.cos(face-actor.rotation.y))*(1-Math.exp(-5*dt));
+     }
+     if(held.tick(dt,portal.snack,serving||!actor.visible))portal.finishSnack();
      shadow.visible=actor.visible;
-     camera.fov=small?43:68-17*focus;
+     camera.fov=68-17*focus;
      camera.lookAt(aim);camera.updateProjectionMatrix();
      if(mobile&&serving)camera.setViewOffset(ratio,1,0,ordering?.14:.055,ratio,1);
      else if(camera.view?.enabled)camera.clearViewOffset();
@@ -268,7 +280,7 @@ export function interior(visit:Visit,avatar:AvatarId,service:()=>void,exit:()=>v
      renderer.render(scene,camera);
    },
    dispose:()=>{
-     merchant.dispose();patrons.dispose();disposeAvatar(actor);disposeAvatar(host);
+     held.dispose();tables.dispose();merchant.dispose();patrons.dispose();disposeAvatar(actor);disposeAvatar(host);
      const mats=new Set<T.Material>(),geo=new Set<T.BufferGeometry>();
      const clean=(o:T.Object3D)=>{
        if(o instanceof T.SkinnedMesh||o instanceof T.Sprite)return;

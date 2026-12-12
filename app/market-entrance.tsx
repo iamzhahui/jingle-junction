@@ -97,7 +97,7 @@ export default function MarketEntrance({ language, avatar, choices, nickname, on
       <section className="entrance-intro" aria-labelledby="entrance-title">
         <p className="entrance-kicker">{zh ? "雪松镇　/　冬至灯会" : "An online winter market"}</p>
         <h1 id="entrance-title">{zh ? "今夜，" : "When snow falls,"}<br /><em>{zh ? "点亮雪松镇。" : "meet at the market."}</em></h1>
-        <p className="entrance-description">{zh ? "游乐园的灯熄了。去南门找米娅，带上一杯热可可，和镇民一起让旋转木马重新发光。" : "Pick a holiday character and meet your friends for lantern-lit stalls, little gifts, and fireworks above the Ferris wheel."}</p>
+        <p className="entrance-description">{zh ? "从南门的圣诞市集出发，捧杯热可可逛到树下。再去坐一趟冰峰飞车，从雪山上看整座小镇。" : "Pick a holiday character and meet your friends for lantern-lit stalls, little gifts, and fireworks above the Ferris wheel."}</p>
         <ChristmasClock zh={zh} />
       </section>
       <section className="entrance-ticket" aria-labelledby="ticket-title">
@@ -107,7 +107,7 @@ export default function MarketEntrance({ language, avatar, choices, nickname, on
           <span className="entrance-ticket-stamp" aria-hidden="true">✶</span>
         </div>
         <form onSubmit={event => { event.preventDefault(); onEnter(); }}>
-          <fieldset className="entrance-characters">
+          <fieldset disabled={!ready} className="entrance-characters">
             <legend>{zh ? "选择角色" : "Choose your character"}</legend>
             <div className="entrance-character-grid">
               {choices.map(choice => <label key={choice.id} className="entrance-character">
