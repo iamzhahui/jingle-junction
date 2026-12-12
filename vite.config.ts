@@ -44,7 +44,11 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    define: { "process.env.JJ_REVIEW": JSON.stringify(process.env.JJ_REVIEW || "") },
     server: {
+      proxy: process.env.JJ_REVIEW === "1" ? {
+        "^/(__m0-ticket/|api/auth/me|api/v1/(directory|improvement-issues|notifications|platform-feedback/attachments))": "http://127.0.0.1:15250",
+      } : undefined,
       ...(managedLinux
         ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] }
         : {}),

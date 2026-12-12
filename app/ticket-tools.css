@@ -1,0 +1,69 @@
+/* Text and line icons sit directly on the game. Keep their hit areas
+   independent of their visible size, including on the entrance screen. */
+.entrance-actions,.ticket-tools,.ticket-tool{display:inline-flex;align-items:center;flex:none}
+.entrance-actions{margin-inline-start:auto;gap:5px}
+.ticket-tools{position:relative;gap:2px;padding-inline-start:10px;margin-inline-start:6px}
+.ticket-tools::before{content:"";position:absolute;inset-inline-start:0;width:1px;height:16px;background:currentColor;opacity:.48}
+.market-shell :is(.hud-actions,.entrance-actions,.town-tools,.chat-toggle){color:#fff8eaea}
+.market-shell :is(.hud-actions button,.hud-pill,.ticket-tool,.town-tools,.town-tools button,.entrance-language,.chat-toggle){
+  border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;
+  color:#fff8eaea;text-shadow:0 1px 2px #08101bee,0 0 5px #0a101ccc;
+  transition:color .15s ease;
+}
+.market-shell :is(.hud-actions,.ticket-tools) svg{display:block;stroke-width:1.7;filter:drop-shadow(0 1px 2px #0a101ce6)}
+.market-shell :is(.hud-actions button,.ticket-tool,.town-tools button,.entrance-language,.chat-toggle):is(:hover,:focus-visible){
+  color:#ffe0a4;background:none;transform:none
+}
+.market-shell :is(.hud-actions button,.ticket-tool,.town-tools button,.entrance-language,.chat-toggle):focus-visible{
+  outline:1px solid currentColor;outline-offset:1px
+}
+.market-shell .ticket-tool:disabled{opacity:.55}
+.market-shell .hud-actions{gap:2px}
+.market-shell .hud-actions .hud-pill{height:36px;gap:5px;padding:0 9px;font-weight:500;font-size:13px;white-space:nowrap}
+.market-shell .hud-actions .icon-button,.market-shell .ticket-tool{width:34px;height:36px;padding:0;justify-content:center}
+.market-shell .hud-actions .lang-button{font-size:13px}
+.market-shell .chat-toggle{padding:9px 7px;font:500 13px/1.4 'PingFang SC',system-ui,sans-serif}
+.market-shell .entrance-language{padding:0 7px;min-width:0}
+.market-shell .topbar{z-index:12}
+.market-shell[data-shopping] .topbar{display:flex!important;z-index:42}
+.market-shell[data-shopping] .hud-actions>:not(.ticket-tools),
+.market-shell[data-shopping] .ticket-tools::before{display:none!important}
+.market-shell[data-shopping] .ticket-tools{padding:0;margin:0}
+.cabin-overlay{position:fixed;inset:0;z-index:36;background:#0b101bc7}
+.cabin-overlay:has(.live-shop){background:#090e1b12}
+.cabin-overlay .market-cabin{max-height:calc(100dvh - 100px);inset:72px 0 8px}
+.cabin-overlay .market-cabin.live-shop{inset:72px 3vw 8px auto}
+.market-shell[data-photo] .topbar{display:none!important}
+body:has(.m0-pick-banner) .ticket-tools{visibility:hidden}
+@media(max-width:1090px){
+ .market-shell .topbar .hud-actions div.hud-pill{display:none}
+}
+@media(max-width:900px){
+ .market-shell .topbar .hud-actions{min-width:0;flex-wrap:nowrap}
+ .market-shell .ticket-tools{margin-inline-start:3px;gap:2px;padding-inline-start:7px}
+ .market-shell .ticket-tool{width:32px;height:32px}
+ .ticket-tools svg{width:16px;height:16px}
+}
+@media(max-width:700px){
+ .entrance-brand{font-size:16px;gap:5px}
+ .entrance-actions{gap:4px}
+ .market-shell .entrance-language{padding:0 9px;min-width:0;font-size:12px;height:32px;min-height:32px}
+ .market-shell .hud-actions .zoom-button{display:none}
+}
+@media(max-width:440px){
+ .market-shell .entrance-header{width:calc(100% - 22px)}
+ .market-shell .entrance-brand{font-size:15px}
+ .entrance-brand>span{display:none}
+ .market-shell .topbar .hud-actions .hud-pill{font-size:10px;padding-inline:7px}
+ .market-shell .ticket-tools{gap:4px;padding-inline-start:8px}
+ .market-shell .ticket-tool{min-width:30px;height:30px}
+}
+@media(max-width:365px){
+ .market-shell .entrance-brand{font-size:13px}
+ .market-shell .topbar .hud-actions .icon-button{width:28px;min-width:28px;height:28px}
+ .market-shell .ticket-tool{min-width:27px;height:27px}
+ .market-shell .hud-actions .lang-button{display:none}
+}
+@media(max-width:960px) and (min-height:531px){
+ .cabin-overlay .market-cabin.live-shop{inset:auto 0 18px;max-height:47dvh}
+}

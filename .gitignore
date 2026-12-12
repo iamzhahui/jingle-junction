@@ -43,3 +43,7 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+.local-review/data/
+*.blend1
+__pycache__/

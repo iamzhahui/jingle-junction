@@ -11,7 +11,7 @@ export async function roomSocial(db:D1Database,room:string,id:string,name:string
  if(action){
   if(typeof action.id!=="string"||!/^[\w-]{8,80}$/.test(action.id))throw new Error("Invalid event");
   const guests=(await db.prepare("SELECT id,name FROM market_guests WHERE room=? AND seen>=?").bind(room,now-20000).all<Guest>()).results;
-  let payload:Record<string,unknown>={id:action.id,from:id,name,kind:action.kind};
+  const payload:Record<string,unknown>={id:action.id,from:id,name,kind:action.kind};
   if(action.kind==="chat"){
    if(typeof action.text!=="string"||!action.text.trim()||action.text.length>200)throw new Error("Invalid message");payload.text=action.text.trim();
   }else if(action.kind==="gift"){

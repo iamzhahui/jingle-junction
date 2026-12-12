@@ -200,8 +200,6 @@ function cinemaEntry(parent: THREE.Group, red: Material, front: number) {
     villagePart(parent,new THREE.TubeGeometry(rope,9,.026,6,false),redPaint,0,0,0);
     facadeLamp(parent,side*3.19,2.8,front+.75,.88);
   }
-  visitor(parent,.44,0,front+1.63,0x32545b,false,Math.PI, .82);
-  visitor(parent,-.30,0,front+2.34,0x882b38,false,Math.PI+.18,.87);
 }
 
 export function buildFeatureFacade(parent: THREE.Group, style: "restaurant" | "cinema", timber: Material, front: number) {
@@ -225,7 +223,6 @@ export function buildStallFront(stall: THREE.Group, index: number) {
     if(j%2===0) villagePart(stall,new THREE.SphereGeometry(.057,8,6),lamp,x,2.41,1.21);
   }
   villagePart(stall,new THREE.TorusGeometry(.21,.053,7,15),red,0,2.94,1.08);
-  if (index%2===0) visitor(stall,1.16,0,1.76,colors[(index+1)%colors.length],false,Math.PI-.25,.68);
 }
 
 /** Weeknight visitors use instanced coats and limbs, independent of playable avatars. */

@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { loadAvatarSkin, type AvatarSkin } from "./market-avatar-skin";
-import type { AvatarId } from "./market-scene";
+import { loadAvatarSkin, type CastId, type AvatarSkin } from "./market-avatar-skin";
 
-type Motion = { id: AvatarId; skin?: AvatarSkin; seat: number; effort: number; phase: number; reach: number; skis: THREE.Mesh[]; label?: THREE.Sprite; dead?: boolean };
+
+type Motion = { id: CastId; skin?: AvatarSkin; seat: number; effort: number; phase: number; reach: number; skis: THREE.Mesh[]; label?: THREE.Sprite; dead?: boolean };
 type Chain = AvatarSkin["rig"]["legs"][number];
 
 const v = () => new THREE.Vector3();
@@ -13,7 +13,7 @@ const boneTranslation = v(), boneScale = v();
 const lerp = THREE.MathUtils.lerp;
 const damp = THREE.MathUtils.damp;
 
-export function buildAvatar(id: AvatarId, name: string) {
+export function buildAvatar(id: CastId, name: string) {
   const root = new THREE.Group();
   const board = new THREE.BoxGeometry(.24,.06,id==="reindeer"?1.9:1.42);
   const skis = [-1,1].map(side=>{
@@ -30,16 +30,19 @@ export function buildAvatar(id: AvatarId, name: string) {
 
   if(name){
     const canvas=document.createElement("canvas");
-    canvas.width=320;canvas.height=80;
+    canvas.width=512;canvas.height=128;
     const ctx=canvas.getContext("2d");
     if(ctx){
+      ctx.scale(1.6,1.6);
       ctx.fillStyle="rgba(21,31,43,.78)";
       ctx.beginPath();ctx.roundRect(12,8,296,64,24);ctx.fill();
       ctx.fillStyle="#fff8e8";ctx.font="600 32px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.fillText(name.slice(0,18),160,42,276);
     }
-    const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthTest:false}));
-    label.scale.set(.95,.24,1);
+    const label=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthTest:true}));
+    label.material.map!.colorSpace=THREE.SRGBColorSpace;
+    label.material.toneMapped=false;label.material.depthWrite=false;
+    label.scale.set(.8,.2,1);
     label.visible=false;
     root.add(label);
     motion.label=label;
@@ -124,8 +127,9 @@ export function poseAvatar(root: THREE.Group, distance: number, dt: number, pose
   const {id,skin}=motion;
   if(!skin)return;
   const {model,rig}=skin;
+  if(id==="visitor")model.skeleton.getBoneByName("pack")?.scale.setScalar(root.userData.capeVisible ? .001 : 1);
   const snow=id==="snowman", deer=id==="reindeer", cookie=id==="gingerbread";
-  const seated=pose==="rest"||pose==="wheel"||pose==="slide";
+  const seated=pose==="carousel"||pose==="rest"||pose==="wheel"||pose==="slide";
   const skiing=pose==="ski";
   const effort=seated||skiing?0:Math.min(1,distance/Math.max(dt,.001)/1.8);
   motion.seat=damp(motion.seat,Number(seated),13,dt);
@@ -133,7 +137,7 @@ export function poseAvatar(root: THREE.Group, distance: number, dt: number, pose
   motion.reach=damp(motion.reach,seated||skiing?0:giftReach,12,dt);
   const {seat,reach}=motion;
   const weight=motion.effort*(1-seat);
-  const stride=snow?1.42:deer?1.4:cookie?1.02:1.31;
+  const stride=snow?1.65:deer?2:cookie?1.52:1.84;
   motion.phase=(motion.phase+Math.min(distance,.22)/stride)%1;
   const phase=motion.phase;
   const wave=Math.sin(2*Math.PI*phase);
@@ -145,7 +149,16 @@ export function poseAvatar(root: THREE.Group, distance: number, dt: number, pose
   rig.spine.position.y=hip-(deer?.25:0)*seat-(skiing?.12:0)-
     (snow?0:weight*(.035+.035*Math.cos(phase*4*Math.PI)));
   rig.spine.rotation.set(snow?.08*wave*weight+reach*.12:-.10*seat+(skiing?.18:0),0,.035*wave*weight);
-  rig.head.rotation.set((deer?.22:.09)*reach-.09*seat, -.035*wave*weight,0);
+  const time=performance.now()*.001+root.id*.437;
+  const still=(1-weight)*(1-seat);
+  rig.head.rotation.set((deer?.22:.09)*reach-.09*seat+.021*still*Math.sin(time*2.2), -.052*wave*weight+.082*still*Math.sin(time*1.26),.023*still*Math.cos(time));
+  rig.spine.position.y+=still*.005*Math.sin(time*2.5);
+  if(rig.eyes){
+    const t=time%4.31;
+    const blink=1-THREE.MathUtils.smoothstep(Math.abs(t-.14),.013,.097);
+    rig.eyes.scale.y=1-.962*blink;
+    rig.eyes.position.z=.20+.001*blink;
+  }
   root.updateWorldMatrix(true,true);
 
   rig.legs.forEach((leg,i)=>{

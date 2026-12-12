@@ -124,7 +124,7 @@ function GiftShop({ zh,buy,goods,title }: { zh:boolean;buy:Checkout;goods:typeof
       <span className="cabin-product-icon" aria-hidden="true">{item.icon}</span>
       <h4>{zh?item.zh:item.en}</h4>
       <button className="cabin-secondary" onClick={()=>{const name=zh?item.zh:item.en;if(buy(name,item.icon,item.price,true))setLast(name);}}>
-        {zh?"买下礼物":"Buy gift"} · ${item.price}
+        {zh?`买下 · ${item.price} 金币`:`Buy · ${item.price} coins`}
       </button>
     </article>)}</div>
     {last && <p role="status">{zh?`${last}已放进礼物背包。`:`${last} is in your gift bag.`}</p>}
@@ -142,7 +142,7 @@ function Workshop({ zh, buy }: { zh:boolean; buy:Checkout }) {
     </div>
     <div className="cabin-wrap" data-tint={wrap.tint}><span aria-hidden="true">{wrap.icon}</span>
       <button className="cabin-primary" onClick={()=>{if(buy(zh?`${wrap.zh}手作礼盒`:`${wrap.en} gift box`,wrap.icon,4,true))setPacked(true);}}>
-        {zh?"包好放进背包":"Wrap and keep"} · $4
+        {zh?"包好放进背包 · 4 金币":"Wrap and keep · 4 coins"}
       </button>
     </div>
     {packed && <p role="status">{zh?"礼盒包好了，可以带走或赠送给朋友。":"Your gift is wrapped. Keep it or send it to a friend."}</p>}
@@ -265,20 +265,26 @@ export default function MarketCabin({ cabin, language, avatar, room, guest, wall
   const [error,setError]=useState(false);
   const zh=language==="zh";
   const info=CABINS.find(item=>item.id===cabin)!;
-  useEffect(()=>{dialog.current?.showModal();},[]);
+  useEffect(()=>{
+    const node=dialog.current;
+    node?.show();
+    node?.querySelector("button")?.focus();
+    return ()=>node?.close();
+  },[]);
   const buy:Checkout=(title,icon,price,gift)=>{
     const success=checkout(title,icon,price,gift);
     setError(!success);
     return success;
   };
-  return <dialog ref={dialog} className={`market-cabin market-cabin-${cabin}`} aria-labelledby="market-cabin-title"
+  return <div className="cabin-overlay" onClick={event=>{if(event.target===event.currentTarget)onClose()}}>
+    <dialog ref={dialog} className={`market-cabin market-cabin-${cabin}${["vintage","toyshop","workshop","bakery"].includes(cabin)?" live-shop":""}`} aria-labelledby="market-cabin-title"
     onCancel={event=>{event.preventDefault();onClose();}}
     onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
     <div className="cabin-shell">
       <header className="cabin-header">
         <div><span className="cabin-kicker">{info.sign}</span><h2 id="market-cabin-title">{cabinName(cabin,language)}</h2></div>
-        <div className="cabin-header-actions"><span aria-label={zh?"钱包":"Wallet"}>${wallet}</span>
-          <button className="cabin-close" aria-label={zh?"离开小屋":"Leave cabin"} onClick={onClose}>×</button></div>
+        <div className="cabin-header-actions"><span aria-label={zh?"钱包":"Wallet"}>{wallet} {zh?"金币":"coins"}</span>
+          <button className="cabin-close" aria-label={zh?"返回店内":"Back inside"} onClick={onClose}>×</button></div>
       </header>
       <div className="cabin-body">
         {cabin==="cinema" ? <Cinema zh={zh} avatar={avatar} room={room} guest={guest} />
@@ -294,5 +300,5 @@ export default function MarketCabin({ cabin, language, avatar, room, guest, wall
       </div>
       {error && <p className="cabin-error" role="alert">{zh?"余额不够。":"Not enough market coins."}</p>}
     </div>
-  </dialog>;
+  </dialog></div>;
 }

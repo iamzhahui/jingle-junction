@@ -14,7 +14,7 @@ export async function handleMarketRoom(request:Request, db:D1Database|undefined,
  const now=Date.now();
  const result=await db.batch([
  db.prepare("DELETE FROM market_guests WHERE seen < ?").bind(now-20000),
- db.prepare("INSERT INTO market_guests(room,id,name,avatar,x,y,z,facing,pose,seen) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(room,id) DO UPDATE SET name=excluded.name,avatar=excluded.avatar,x=excluded.x,y=excluded.y,z=excluded.z,facing=excluded.facing,pose=excluded.pose,seen=excluded.seen").bind(room,id,name,avatar,x,y,z,facing,["rest","wheel","ski","slide"].includes(String(body.pose))?String(body.pose):"walk",now),
+ db.prepare("INSERT INTO market_guests(room,id,name,avatar,x,y,z,facing,pose,seen) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(room,id) DO UPDATE SET name=excluded.name,avatar=excluded.avatar,x=excluded.x,y=excluded.y,z=excluded.z,facing=excluded.facing,pose=excluded.pose,seen=excluded.seen").bind(room,id,name,avatar,x,y,z,facing,["carousel","rest","wheel","ski","slide"].includes(String(body.pose))?String(body.pose):"walk",now),
  db.prepare("SELECT id,name,avatar,x,y,z,facing,pose FROM market_guests WHERE room=? AND seen>=? ORDER BY id LIMIT 50").bind(room,now-20000)]);
  try{const social=await roomSocial(db,room,id,name,body,now);return Response.json({players:result[2].results,...social,serverNow:now},{headers});}catch{return Response.json({error:"Unable to complete social action"},{status:400,headers});}
 }
