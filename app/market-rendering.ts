@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /** Consolidate opaque scenery with matching render state, keeping invisible hit meshes for picking. */
-export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Object3D[], hitTargets: ReadonlySet<THREE.Object3D>, excluded: ReadonlySet<THREE.Object3D>) {
+export function batchMarketScenery(scene: THREE.Object3D, roots: readonly THREE.Object3D[], hitTargets: ReadonlySet<THREE.Object3D>, excluded: ReadonlySet<THREE.Object3D>) {
   const batches = new Map<string, THREE.Mesh[]>();
   const center = new THREE.Vector3();
   scene.updateMatrixWorld(true);
@@ -65,7 +65,7 @@ export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Obj
 }
 
 export function makeMarketSnow(mobile: boolean) {
-  const count=mobile?775:1460;
+  const count=mobile?1800:3900;
   const positions=new Float32Array(count*3), motion=new Float32Array(count*3);
   for(let i=0;i<count;i++){
     const n=i*3;
@@ -95,7 +95,7 @@ export function makeMarketSnow(mobile: boolean) {
   }
   const map=new THREE.CanvasTexture(canvas);
   const material=new THREE.PointsMaterial({
-    color:0xfffaf2,size:mobile?.27:.32,map,transparent:true,opacity:.94,depthWrite:false,sizeAttenuation:true,
+    color:0xfffaf2,size:mobile?.115:.125,map,transparent:true,opacity:.8,depthWrite:false,sizeAttenuation:true,
   });
   const elapsed={value:0};
   material.onBeforeCompile=shader=>{

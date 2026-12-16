@@ -2,6 +2,7 @@ export const PLAZA_RADIUS = 16;
 export const ENTRY_Z = 35;
 export const MAIN_STREET_END = 41.3;
 export const MARKET_SPAWN = { x: .2, z: 31.5 };
+export const COASTER_BOARD = { x: -9.45, z: -12.12, yaw: .47 };
 export const SLIDE_SITE = { x: -33, z: -14.7, yaw: 1.07 };
 export const FOUNTAIN_SITE = { x: 0, z: 46.4 };
 export const WHEEL_X = 0;
@@ -21,10 +22,13 @@ export const MARKET_LANES = [
   { from: [WHEEL_X,-34.4],to:[9,-34.4],width:4.2 },
 ] as const;
 
+// Keep persistent shop IDs stable for existing gifts and quests. The café
+// occupies two pitches on the west side between the waffle and cookie stalls.
 export const MARKET_STALLS = [
-  [-6.6,22,1.25],[6.6,22,-1.25],[-15,11.6,2.03],[15.1,11.8,-2.03],[-6.5,29,1.19],[6.5,29,-1.19],
-  [-6.6,-22.8,1.25],[6.6,-22.8,-1.25],[-22.6,7.5,2.83],[21.6,-3.1,-.12],[-16.7,-9.1,.20],[22.1,7.8,-2.89],
-  [-6.8,-29.6,1.18],[6.6,-29,-1.1],[-28.7,.4,1.33],[17.5,21,-.28],[-19.2,20.8,.38],[26.9,11.75,-.92],
+  [-6.6,22,1.25],[6.6,-22.8,-1.25],[-6.15,15.78,1.42],[15.1,11.8,-2.03],[-15,11.6,2.03],[6.15,29.38,-1.42],
+  [-6.6,-22.8,1.25],[6.15,21.64,-1.42],[-22.6,7.5,2.83],[21.6,-3.1,-.12],[-16.7,-9.1,.20],[6.15,10.03,-1.42],
+  [-6.15,29.38,1.42],[-28.7,.4,1.33],[6.15,13.9,-1.42],[17.5,21,-.28],[-19.2,20.8,.38],[26.9,11.75,-.92],
+  [6.15,33.25,-1.42],[-6.15,33.25,1.42],[6.15,25.51,-1.42],[-6.15,11.89,1.42],[6.15,17.77,-1.42],
 ] as const;
 
 export const MARKET_FENCES: readonly (readonly Point[])[] = [
@@ -48,3 +52,6 @@ export function marketFenceBlocks(x:number,z:number,nextX:number,nextZ:number) {
   }
   return false;
 }
+
+export const ARCADE_Z=27.735;
+export const garlandPosts=(side:number)=> side<0?[9.86,14.13,18.57,ARCADE_Z,31.61]:[8.48,12.25,16.13,19.98,23.84,ARCADE_Z,31.61];
