@@ -1,0 +1,12 @@
+{
+  "description": "雪松镇圣诞集市 · 本地单人开发预览",
+  "compileType": "game",
+  "projectname": "Jingle Junction - WeChat",
+  "appid": "touristappid",
+  "setting": {"es6": true, "minified": false},
+  "packOptions": {"ignore": [
+    {"type": "folder", "value": "tests"},
+    {"type": "file", "value": "README.md"},
+    {"type": "file", "value": "package.json"}
+  ]}
+}
