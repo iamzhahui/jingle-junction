@@ -3,8 +3,14 @@
 import { MARKET_SPAWN } from "./market-landmarks";import { Realtime } from "ably";
 import MarketEntrance from "./market-entrance";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
-import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState } from "./market-scene";
-const MarketScene = lazy(()=>import("./market-scene"));
+import type { AvatarId, GiftMotion, MarketActivity, NearbyTarget, PlayerState, WheelState, WebMarketPreparation } from "./market-scene";
+import {warmMarketEntrance} from "./market-entry-warmup";
+
+let sceneModule:Promise<typeof import("./market-scene")>|undefined;
+function loadMarketScene(){
+ return sceneModule??=import("./market-scene").catch(error=>{sceneModule=undefined;throw error;});
+}
+const MarketScene=lazy(loadMarketScene);
 import { EXTRA_STALLS } from "../lib/market-stalls";
 import { cabinName, type CabinId } from "../lib/market-cabins";
 const MarketCabin = lazy(()=>import("./market-cabins"));
@@ -100,6 +106,27 @@ export default function MarketExperience() {
   const [nickname, setNickname] = useState("Merry");
   const [guestName, setGuestName] = useState("");
   const [joined, setJoined] = useState(false);
+  const [worldPrep,setWorldPrep]=useState<WebMarketPreparation>();
+  const [entering,setEntering]=useState(false);
+  const [launchFailed,setLaunchFailed]=useState(false);
+  const requestedAt=useRef<number|null>(null);
+  const pendingEntry=useRef(false);
+  const warmup=useRef<ReturnType<typeof warmMarketEntrance<AvatarId,WebMarketPreparation>>|null>(null);
+  useEffect(()=>{
+    const preparation=warmMarketEntrance<AvatarId,WebMarketPreparation>(loadMarketScene,requestAnimationFrame,cancelAnimationFrame);
+    warmup.current=preparation;
+    // Give the HTML lobby a frame before bringing in the larger Three.js chunk.
+    const frame=requestAnimationFrame(()=>preparation.warm());
+    return ()=>{cancelAnimationFrame(frame);warmup.current=null;preparation.cancel();};
+  },[]);
+  useEffect(()=>{if(!joined)warmup.current?.select(avatar);},[avatar,joined]);
+  const onMarketFirstFrame=useCallback(()=>{
+    if(requestedAt.current!==null){
+      performance.measure("jj-market-tap-to-first-frame",{start:requestedAt.current,end:performance.now()});
+      requestedAt.current=null;
+    }
+  },[]);
+
   const [room, setRoom] = useState("main-square");
   const [vendorIndex, setVendorIndex] = useState<number | null>(null);
   const [toast, setToast] = useState("");
@@ -394,7 +421,23 @@ export default function MarketExperience() {
     boom();const timer=setInterval(boom,1700);return()=>{clearInterval(timer);void context.close();};
   },[activity]);
 
-  const enterMarket = () => {
+  const enterMarket = async () => {
+    if(pendingEntry.current)return;
+    pendingEntry.current=true;
+    setEntering(true);
+    setLaunchFailed(false);
+    requestedAt.current=performance.now();
+    const preparation=warmup.current;
+    try{
+      if(preparation){
+        const prepared=await preparation.enter();
+        if(warmup.current!==preparation)return;
+        setWorldPrep(prepared);
+      }
+    }catch{
+      if(warmup.current!==preparation)return;
+      pendingEntry.current=false;setEntering(false);setLaunchFailed(true);return;
+    }
     const cleaned = safeNickname(nickname) || nicknames[Math.floor(Math.random() * nicknames.length)];
     setNickname(cleaned);
     setGuestName(cleaned);
@@ -519,7 +562,7 @@ export default function MarketExperience() {
   return (
     <main className="market-shell" data-riding={activity==="wheel" || undefined}>
       <audio ref={audioRef} src={playlist[trackIndex].src} preload="none" onEnded={() => setTrackIndex((index) => (index + 1) % playlist.length)} />
-      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onCabin={onCabin} onBoard={onBoard} indoor={indoor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
+      {joined && <Suspense fallback={<div className="scene-loading" role="status">{language==="zh"?"正在点亮集市…":"Lighting up the market…"}</div>}><MarketScene preparation={worldPrep} onFirstFrame={onMarketFirstFrame} avatar={avatar} name={guestName} controls={moveRef} players={playersRef} onVendor={onVendor} onCabin={onCabin} onBoard={onBoard} indoor={indoor} onNearby={onNearby} activityRef={activityRef} wheelState={wheelState} onWheelFinish={onWheelFinish} onActivityFinish={onActivityFinish} onPosition={onPosition} giftMotion={giftMotion} /></Suspense>}
       {!joined && <div className="market-canvas market-empty-canvas" aria-hidden="true" />}
       <div className="scene-vignette" />
 
@@ -612,7 +655,7 @@ export default function MarketExperience() {
       {boardOpen && cabinGuest.current && <Suspense fallback={null}>
         <MarketNoteBoard language={language} guest={cabinGuest.current} name={guestName} onClose={()=>setBoardOpen(false)} />
       </Suspense>}
-      {!joined && <MarketEntrance language={language} avatar={avatar} choices={avatarChoices} nickname={nickname}
+      {!joined && <MarketEntrance entering={entering} launchFailed={launchFailed} language={language} avatar={avatar} choices={avatarChoices} nickname={nickname}
         onAvatar={setAvatar} onName={value=>setNickname(safeNickname(value))}
         onLanguage={()=>setLanguage(value=>value==="zh"?"en":"zh")}
         onRandomName={()=>setNickname(nicknames[Math.floor(Math.random()*nicknames.length)])} onEnter={enterMarket} />}

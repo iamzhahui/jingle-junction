@@ -15,6 +15,8 @@ type EntranceProps = {
   onLanguage: () => void;
   onRandomName: () => void;
   onEnter: () => void;
+  entering?: boolean;
+  launchFailed?: boolean;
 };
 
 const singaporeOffset = 8 * 60 * 60 * 1000;
@@ -81,7 +83,7 @@ function WinterDecor() {
   </div>;
 }
 
-export default function MarketEntrance({ language, avatar, choices, nickname, onAvatar, onName, onLanguage, onRandomName, onEnter }: EntranceProps) {
+export default function MarketEntrance({ language, avatar, choices, nickname, onAvatar, onName, onLanguage, onRandomName, onEnter, entering, launchFailed }: EntranceProps) {
   const zh = language === "zh";
   return <div className="market-entrance">
     <WinterDecor />
@@ -102,8 +104,8 @@ export default function MarketEntrance({ language, avatar, choices, nickname, on
             <h2 id="ticket-title">{zh ? "今晚，你想扮成谁？" : "Who will you be tonight?"}</h2></div>
           <span className="entrance-ticket-stamp" aria-hidden="true">✶</span>
         </div>
-        <form onSubmit={event => { event.preventDefault(); onEnter(); }}>
-          <fieldset className="entrance-characters">
+        <form onSubmit={event => { event.preventDefault(); if(!entering)onEnter(); }} aria-busy={entering||undefined}>
+          <fieldset className="entrance-characters" disabled={entering}>
             <legend>{zh ? "选择角色" : "Choose your character"}</legend>
             <div className="entrance-character-grid">
               {choices.map(choice => <label key={choice.id} className="entrance-character">
@@ -116,11 +118,12 @@ export default function MarketEntrance({ language, avatar, choices, nickname, on
           <label className="entrance-name-label" htmlFor="guest-name">{zh ? "你的昵称" : "Your nickname"}</label>
           <div className="entrance-name-row">
             <input id="guest-name" value={nickname} onChange={event => onName(event.target.value)}
-              maxLength={12} autoComplete="nickname" aria-describedby="entrance-name-hint" />
-            <button type="button" className="entrance-random" onClick={onRandomName}>{zh ? "换一个" : "Surprise me"}</button>
+              disabled={entering} maxLength={12} autoComplete="nickname" aria-describedby="entrance-name-hint" />
+            <button type="button" className="entrance-random" disabled={entering} onClick={onRandomName}>{zh ? "换一个" : "Surprise me"}</button>
           </div>
           <p className="entrance-name-hint" id="entrance-name-hint">{zh ? "同房间的朋友会看到这个昵称。" : "Friends in your room will see this name."}</p>
-          <button type="submit" className="entrance-enter">{zh ? "进入集市" : "Enter the market"}</button>
+          <button type="submit" className="entrance-enter" disabled={entering}>{entering ? (zh ? "正在进入集市…" : "Entering the market…") : (zh ? "进入集市" : "Enter the market")}</button>
+          {launchFailed&&<p role="alert" className="entrance-name-hint">{zh?"暂时进不去，请再试一次。":"Could not enter. Please try again."}</p>}
         </form>
       </section>
     </div>

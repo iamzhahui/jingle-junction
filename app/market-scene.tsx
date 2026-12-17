@@ -5,8 +5,10 @@ import * as THREE from "three";
 import { buildMarketFences, buildMarketFestoon, buildMarketGate, buildMarketPavement, buildSnowPine, buildSnowRanges, gabledRoof, iceRunMaterial, isMarketPavement, makeLanternGlow, villageBox, villagePart, winterGarland } from "./market-village";
 import { buildFeatureFacade, buildMarketVisitors, buildStallFront, facadeLamp, loadVillageMaterials } from "./market-facades";
 import { BOARD_SITE, FOUNTAIN_SITE, MARKET_SPAWN, MARKET_STALLS, PLAZA_RADIUS, SLIDE_SITE, WHEEL_BOARD_Z, WHEEL_X, marketFenceBlocks } from "./market-landmarks";
-import { batchMarketScenery, makeMarketSnow } from "./market-rendering";
+import { stageMarketScenery, makeMarketSnow } from "./market-rendering";
 import { avatarGiftPoint, avatarSeatHeight, buildAvatar as makeAvatar, disposeAvatar, poseAvatar } from "./market-avatar";
+import {incrementalBuild} from "./incremental-build";
+export {preloadAvatarSkin as preloadMarketAvatar} from "./market-avatar-skin";
 import { EXTRA_STALLS } from "../lib/market-stalls";
 import { buildSantaFlight } from "./market-sleigh";
 import { CABINS, type CabinId } from "../lib/market-cabins";
@@ -241,65 +243,22 @@ function buildNoteBoard(scene: THREE.Scene, hits: THREE.Object3D[]) {
   addDoorSign(board,"WINTER NOTES","#58352c",2.43,.15,2.72);
 }
 
-export default function MarketScene({
-  avatar,
-  name,
-  controls,
-  players,
-  onVendor,
-  onCabin,
-  onBoard,
-  indoor,
-  onNearby,
-  activityRef,
-  wheelState,
-  onWheelFinish,
-  onActivityFinish,
-  onPosition,
-  giftMotion,
-}: {
-  avatar: AvatarId;
-  name: string;
-  controls: React.MutableRefObject<{ x: number; z: number }>;
-  players: React.MutableRefObject<Map<string, PlayerState>>;
-  onVendor: (index: number) => void;
-  onCabin: (cabin: CabinId) => void;
-  onBoard: () => void;
-  indoor: React.MutableRefObject<boolean>;
-  onNearby: (target: NearbyTarget | null) => void;
-  activityRef: React.MutableRefObject<MarketActivity | null>;
-  wheelState: React.MutableRefObject<WheelState | null>;
-  onWheelFinish: () => void;
-  onActivityFinish: () => void;
-  giftMotion: React.MutableRefObject<GiftMotion | null>;
-  onPosition: (x: number, y: number, z: number, facing: number) => void;
-}) {
-  const mountRef = useRef<HTMLDivElement>(null);
+function disposeMarketResources(scene:THREE.Scene){
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite || object instanceof THREE.Line) {
+          object.geometry?.dispose();
+          const material = object.material;
+          if (Array.isArray(material)) material.forEach((item) => item.dispose());
+          else {
+            if(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial || material instanceof THREE.PointsMaterial || material instanceof THREE.SpriteMaterial) material.map?.dispose();
+            material?.dispose();
+          }
+          if(object instanceof THREE.InstancedMesh) object.dispose();
+        }
+      });
+}
 
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0e1634);
-    scene.fog = new THREE.FogExp2(0x252b54, 0.007);
-    const camera = new THREE.PerspectiveCamera(49, mount.clientWidth / mount.clientHeight, 0.1, 180);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-    const mobile = window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
-    const nativeRatio=Math.min(window.devicePixelRatio,mobile?1:1.25);
-    const minRatio=Math.min(nativeRatio,mobile?.72:.70);
-    let renderRatio=nativeRatio;
-    renderer.setPixelRatio(renderRatio);
-    renderer.setSize(mount.clientWidth, mount.clientHeight);
-    renderer.shadowMap.enabled = !mobile;
-    renderer.shadowMap.autoUpdate=false;
-    renderer.shadowMap.needsUpdate=true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.57;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    mount.appendChild(renderer.domElement);
-
+function* buildWebMarket(scene:THREE.Scene,mobile:boolean,pixelRatio:number,actions:{onVendor:(index:number)=>void}){
     scene.add(new THREE.HemisphereLight(0xe0d7f4,0xb97b53,1.23));
     const moon = new THREE.DirectionalLight(0xc3c9ff,1.27);
     const fill = new THREE.DirectionalLight(0xffbf80,2.03);
@@ -335,18 +294,20 @@ export default function MarketScene({
     const gate = buildMarketGate(scene);
     addDoorSign(gate,"JINGLE JUNCTION","#711f24",5.01,.78,4.45);
 
-    const pixelRatio = renderer.getPixelRatio();
+    yield "streets";
     buildChristmasTree(scene, pixelRatio);
+    yield "Christmas tree";
     const ferrisWheel = buildFerrisWheel(scene, pixelRatio);
     const vendorTitles = ["Cocoa & Cider", "Handmade Gifts", "Sweet Cabin", "Winter Knits", "Ornaments", "Pretzels", "Toy Workshop", "Candy Apples", "Story Books", "Candles", "Snow Globes", "Roasted Chestnuts",...EXTRA_STALLS.map(stall=>stall.en)];
     const vendorColors = [0xb62029,0x32664c,0xb62029,0x47705a,0xb62029,0x9b242f,0xb62029,0x32664c,0xb62029,0x9b242f,0xb62029,0xa6322d];
     const hitTargets: THREE.Object3D[] = [];
     const stallSites = MARKET_STALLS;
-    stallSites.forEach(([x,z,facing],i)=>{
-      buildStall(scene,x,z,vendorTitles[i],vendorColors[i%vendorColors.length],i,onVendor,hitTargets,facing);
-    });
+    for(const [i,[x,z,facing]] of stallSites.entries()){
+      buildStall(scene,x,z,vendorTitles[i],vendorColors[i%vendorColors.length],i,k=>actions.onVendor(k),hitTargets,facing);
+      yield "stall";
+    }
     const cabinSites= CABINS.map(({x,z})=>[x,z] as const);
-    CABINS.forEach(cabin=>buildCabin(scene,cabin,hitTargets,villageMaterials));
+    for(const cabin of CABINS){buildCabin(scene,cabin,hitTargets,villageMaterials);yield "cabin";}
     buildNoteBoard(scene,hitTargets);
     const treeSites:[number,number,number][] = [
       [-12.8,39.5,1.25],[-18.9,38.9,1.15],[-22,36.3,1.4],[-27,33.6,1.33],[-33,31.4,1.33],[-35.7,27,1.34],[-37.3,19,1.62],
@@ -366,21 +327,24 @@ export default function MarketScene({
       trees.push([x,z]);
       buildSnowPine(scene,x,z,height??skiTerrainHeight(x,z),scale,decorated);
     };
-    treeSites.forEach(([x,z,scale],i)=>pineAt(x,z,scale,i%3!==2));
+    for(const [i,[x,z,scale]] of treeSites.entries()){pineAt(x,z,scale,i%3!==2);if(i%4===0)yield "trees";}
     // Irregular belts are rooted at the terrain elevation, leaving the piste and summit hut clear.
     for(const side of [-1,1]){
       for(let i=0;i<30;i++){
         const z=-20.5+(i%12)*3.75+Math.sin(i*1.8)*.86;
         const x=skiCenter(z)+side*(5.7+Math.floor(i/12)*4.2+(i%4)*.57);
         pineAt(x,z,.63+(i%7)*.125,z>4&&i%4===0);
+        if(i%4===0)yield "trees";
       }
     }
     for(let i=0;i<(mobile?84:112);i++){
       const angle=i*2.39996,radius=39+(i%8)*2.8;
       const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
       if(z > -43 && z<54 && x<60) pineAt(x,z,.93+(i%6)*.21,i%7===0);
+      if(i%6===0)yield "trees";
     }
     buildSkiHill(scene);
+    yield "ski";
 
     const snowmanSlide = new THREE.Group();
     snowmanSlide.position.set(SLIDE_SITE.x, 0, SLIDE_SITE.z);
@@ -636,9 +600,93 @@ export default function MarketScene({
     }
     const fountainLight=new THREE.PointLight(0x77e5ff,28,10,2);fountainLight.position.y=1;fountain.add(fountainLight);
     buildVillageLightHalos(scene,pixelRatio);
-    batchMarketScenery(scene,[...scene.children],new Set(hitTargets),new Set([snow,ferrisWheel.object]));
+    for(const _ of stageMarketScenery(scene,[...scene.children],new Set(hitTargets),new Set([snow,ferrisWheel.object])))yield "batch";
     const animateFireworks = buildFireworks(scene, pixelRatio);
     const animateVisitors = buildMarketVisitors(scene,mobile);
+    return {scene,hitTargets,villageMaterials,snow,benchSites,playerTube,npcsTubes,positionSlideRider,followSnowTube,slideLanding,stallSites,stairs,snowmanSlide,stairDirection,
+      ferrisWheel,fountainLight,jetRings,jetTransform,animateVisitors,animateFireworks,
+      connect:(onVendor:(index:number)=>void)=>{actions.onVendor=onVendor;}};
+}
+
+export function createWebMarketPreparation(){
+  const mobile=window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
+  const pixelRatio=Math.min(window.devicePixelRatio,mobile?1:1.25);
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x0e1634);
+  scene.fog=new THREE.FogExp2(0x252b54,0.007);
+  const actions={onVendor:(_index:number)=>{}};
+  const job=incrementalBuild(buildWebMarket(scene,mobile,pixelRatio,actions),()=>disposeMarketResources(scene));
+  return Object.assign(job,{mobile,pixelRatio});
+}
+
+export type WebMarketPreparation=ReturnType<typeof createWebMarketPreparation>;
+
+export default function MarketScene({
+  avatar,
+  name,
+  controls,
+  players,
+  onVendor,
+  onCabin,
+  onBoard,
+  indoor,
+  onNearby,
+  activityRef,
+  wheelState,
+  onWheelFinish,
+  onActivityFinish,
+  onPosition,
+  giftMotion,
+  preparation,
+  onFirstFrame,
+}: {
+  avatar: AvatarId;
+  name: string;
+  controls: React.MutableRefObject<{ x: number; z: number }>;
+  players: React.MutableRefObject<Map<string, PlayerState>>;
+  onVendor: (index: number) => void;
+  onCabin: (cabin: CabinId) => void;
+  onBoard: () => void;
+  indoor: React.MutableRefObject<boolean>;
+  onNearby: (target: NearbyTarget | null) => void;
+  activityRef: React.MutableRefObject<MarketActivity | null>;
+  wheelState: React.MutableRefObject<WheelState | null>;
+  onWheelFinish: () => void;
+  onActivityFinish: () => void;
+  giftMotion: React.MutableRefObject<GiftMotion | null>;
+  onPosition: (x: number, y: number, z: number, facing: number) => void;
+  preparation?: WebMarketPreparation;
+  onFirstFrame?: () => void;
+}) {
+  const mountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const camera = new THREE.PerspectiveCamera(49, mount.clientWidth / mount.clientHeight, 0.1, 180);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    const mobile = window.matchMedia("(max-width:760px), (pointer:coarse)").matches;
+    const nativeRatio=Math.min(window.devicePixelRatio,mobile?1:1.25);
+    const minRatio=Math.min(nativeRatio,mobile?.72:.70);
+    let renderRatio=nativeRatio;
+    renderer.setPixelRatio(renderRatio);
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.shadowMap.enabled = !mobile;
+    renderer.shadowMap.autoUpdate=false;
+    renderer.shadowMap.needsUpdate=true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.57;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    mount.appendChild(renderer.domElement);
+
+    const available=preparation?.ready && preparation.mobile===mobile && preparation.pixelRatio===nativeRatio;
+    if(!available)preparation?.cancel();
+    const world=available?preparation.take():createWebMarketPreparation().finish();
+    const {scene,hitTargets,villageMaterials,snow,benchSites,playerTube,npcsTubes,positionSlideRider,followSnowTube,slideLanding,stallSites,stairs,snowmanSlide,stairDirection,
+      ferrisWheel,fountainLight,jetRings,jetTransform,animateVisitors,animateFireworks}=world;
+    world.connect(onVendor);
     const local = makeAvatar(avatar, name);
     const santaFlight=buildSantaFlight(scene,mobile);
 
@@ -779,7 +827,7 @@ export default function MarketScene({
     };
     window.addEventListener("resize", resize);
 
-    let animation = 0;
+    let animation = 0,painted=false;
     let previous = performance.now();
     let lastPeers = "";
     let lastZone = "";
@@ -1104,6 +1152,7 @@ export default function MarketScene({
       else cameraAim.lerp(target,cameraBlend);
       camera.lookAt(cameraAim);
       renderer.render(scene, camera);
+      if(!painted){painted=true;onFirstFrame?.();}
       animation = requestAnimationFrame(animate);
     };
     const openingAspect = THREE.MathUtils.smoothstep(camera.aspect,.45,1.35);
@@ -1128,20 +1177,9 @@ export default function MarketScene({
       renderer.dispose();
       renderer.forceContextLoss();
       mount.removeChild(renderer.domElement);
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite || object instanceof THREE.Line) {
-          object.geometry?.dispose();
-          const material = object.material;
-          if (Array.isArray(material)) material.forEach((item) => item.dispose());
-          else {
-            if(material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial || material instanceof THREE.PointsMaterial || material instanceof THREE.SpriteMaterial) material.map?.dispose();
-            material?.dispose();
-          }
-          if(object instanceof THREE.InstancedMesh) object.dispose();
-        }
-      });
+      disposeMarketResources(scene);
     };
-  }, [avatar, name, controls, players, onVendor, onCabin, onBoard, indoor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion]);
+  }, [avatar, name, controls, players, onVendor, onCabin, onBoard, indoor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion, preparation, onFirstFrame]);
 
   return <div ref={mountRef} className="market-canvas" aria-label="A snowy Christmas market you can explore" />;
 }

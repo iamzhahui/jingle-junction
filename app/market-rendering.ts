@@ -3,6 +3,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /** Consolidate opaque scenery with matching render state, keeping invisible hit meshes for picking. */
 export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Object3D[], hitTargets: ReadonlySet<THREE.Object3D>, excluded: ReadonlySet<THREE.Object3D>) {
+  const work=stageMarketScenery(scene,roots,hitTargets,excluded);
+  while(!work.next().done){}
+}
+
+export function* stageMarketScenery(scene: THREE.Scene, roots: readonly THREE.Object3D[], hitTargets: ReadonlySet<THREE.Object3D>, excluded: ReadonlySet<THREE.Object3D>) {
   const batches = new Map<string, THREE.Mesh[]>();
   const center = new THREE.Vector3();
   scene.updateMatrixWorld(true);
@@ -29,10 +34,12 @@ export function batchMarketScenery(scene: THREE.Scene, roots: readonly THREE.Obj
     }
     object.children.forEach(visit);
   };
-  roots.forEach(visit);
+  for(const root of roots){visit(root);yield;}
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
+  let count=0;
   for (const batch of batches.values()) {
+    if(count++%8===0)yield;
     if (batch.length<2) continue;
     const parts=batch.map(mesh=>mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
     const geometry=mergeGeometries(parts,false);

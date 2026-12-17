@@ -67,14 +67,18 @@ const loader = new GLTFLoader();
 const templates = new Map<AvatarId, Promise<Template>>();
 const up = new THREE.Vector3(0,1,0);
 
-export async function loadAvatarSkin(id: AvatarId): Promise<AvatarSkin> {
+export function preloadAvatarSkin(id: AvatarId) {
   let pending = templates.get(id);
   if (!pending) {
     pending = loader.loadAsync(`/avatars/${id}.glb`).then(({scene}) => bind(scene, id));
     templates.set(id, pending);
     void pending.catch(() => templates.delete(id));
   }
-  const { model: template, armCount, legCount, height, seatHeight } = await pending;
+  return pending;
+}
+
+export async function loadAvatarSkin(id: AvatarId): Promise<AvatarSkin> {
+  const { model: template, armCount, legCount, height, seatHeight } = await preloadAvatarSkin(id);
   const model = clone(template) as THREE.SkinnedMesh;
   const [spine, head, ...joints] = model.skeleton.bones;
   const chains = (start: number, count: number) => Array.from({length:count}, (_, i) => {
