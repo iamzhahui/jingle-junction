@@ -264,22 +264,7 @@ function buildNoteBoard(scene: THREE.Scene, hits: THREE.Object3D[]) {
   addDoorSign(board,"WINTER NOTES","#58352c",2.43,.15,2.72);
 }
 
-export default function MarketScene({
-  avatar,
-  name,
-  controls,
-  players,
-  enterRoom, portal, onRoom,
-  onBoard,
-  indoor,
-  onNearby,
-  activityRef,
-  wheelState,
-  onWheelFinish,
-  onActivityFinish,
-  onPosition,
-  giftMotion, journey, travel, meet,collect,
-}: {
+export type MarketSceneProps = {
   avatar: AvatarId;
   name: string;
   controls: React.MutableRefObject<GameInput>;
@@ -298,13 +283,24 @@ export default function MarketScene({
   journey: React.MutableRefObject<Journey>; travel: React.MutableRefObject<Travel|null>;
   giftMotion: React.MutableRefObject<GiftMotion | null>;
   onPosition: (x: number, y: number, z: number, facing: number) => void;
-}) {
-  const mountRef = useRef<HTMLDivElement>(null);
+};
 
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-
+export function mountMarketScene(mount: HTMLDivElement, {
+  avatar,
+  name,
+  controls,
+  players,
+  enterRoom, portal, onRoom,
+  onBoard,
+  indoor,
+  onNearby,
+  activityRef,
+  wheelState,
+  onWheelFinish,
+  onActivityFinish,
+  onPosition,
+  giftMotion, journey, travel, meet,collect,
+}: MarketSceneProps, afterFrame?: (renderer: THREE.WebGLRenderer) => void) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0e1634);
     scene.fog = new THREE.FogExp2(0x536d92, 0.008);
@@ -1006,6 +1002,7 @@ export default function MarketScene({
       if(inside){
         hand.tick(0,passage.snack,true);
         inside.draw(renderer,controls.current,dt,now*.001,camera.aspect,progress.cape,passage.ordering,passage.sales,passage.sitting,passage);
+        afterFrame?.(renderer);
         const threshold=inside.nearExit();
         if(threshold!==passage.atExit){
           passage.atExit=threshold;onRoom(threshold?"door":"inside");
@@ -1469,6 +1466,7 @@ export default function MarketScene({
       mirror.render(camera);
       }
       renderer.render(scene, camera);
+      afterFrame?.(renderer);
       animation = requestAnimationFrame(animate);
     };
     camera.position.set(.2,3.1,41);
@@ -1511,7 +1509,14 @@ export default function MarketScene({
         }
       });
     };
-  }, [avatar, name, controls, players, enterRoom, portal, onRoom, onBoard, indoor, onNearby, activityRef, wheelState, onWheelFinish, onActivityFinish, onPosition, giftMotion,journey,travel,meet,collect]);
+}
 
+export default function MarketScene(props: MarketSceneProps) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const {avatar,name,controls,players,enterRoom,portal,onRoom,onBoard,indoor,onNearby,activityRef,wheelState,onWheelFinish,onActivityFinish,onPosition,giftMotion,journey,travel,meet,collect}=props;
+  useEffect(() => {
+    const mount=mountRef.current;
+    if (mount) return mountMarketScene(mount, {avatar,name,controls,players,enterRoom,portal,onRoom,onBoard,indoor,onNearby,activityRef,wheelState,onWheelFinish,onActivityFinish,onPosition,giftMotion,journey,travel,meet,collect});
+  }, [avatar,name,controls,players,enterRoom,portal,onRoom,onBoard,indoor,onNearby,activityRef,wheelState,onWheelFinish,onActivityFinish,onPosition,giftMotion,journey,travel,meet,collect]);
   return <div ref={mountRef} className="market-canvas" aria-label="A snowy Christmas market you can explore" />;
 }
