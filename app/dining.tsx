@@ -4,25 +4,13 @@ import type {InteriorId} from "./interior-world";
 import {seating,type Meal,type Sitting} from "./seating";
 import {chime} from "./cinema-sound";
 
-const cocoa:Meal={name:"热可可",cost:7,vendor:0};
-const cookie:Meal={name:"姜饼",cost:5,vendor:2};
-const soup:Meal={name:"奶油蘑菇浓汤",cost:6};
-const restaurant=[{name:"葱油鸡饭",cost:9},{name:"蘑菇青菜饺",cost:7},{name:"圣诞烤鸡",cost:11},soup];
-function menu(id:InteriorId,prices:number[]):Meal[]{
- if(id==="restaurant")return restaurant;
- if(id==="lodge")return [{name:"雪山热汤",cost:0},cocoa,cookie];
- if(id==="cinema")return [{name:"烤栗子",cost:5,vendor:11},cocoa,cookie];
- if(id==="bakery")return [{name:"莓果酥饼",cost:5},cookie,cocoa];
- if(id==="cocoa")return [cocoa,cookie,{name:"蜂蜜松饼",cost:prices[12],vendor:12}];
- const specials:Record<string,string>={vintage:"雪夜音乐盒",workshop:"红丝带手作礼盒",toyshop:"红色木火车"};
- return specials[id]?[{name:specials[id],cost:id==="workshop"?4:id==="vintage"?12:8,gift:"🎁"},cocoa,cookie]:[cocoa,cookie];
-}
+import {diningMenu} from "./dining-menu";
 
 export function useTable(venue:InteriorId|undefined,wallet:number,prices:number[],
   pay:(m:Meal)=>void,consume:(m:Meal)=>void,standCinema:()=>void){
  const [state,set]=useState<Sitting|null>(null);
  const lock=useRef(false);
- const choices=venue?menu(venue,prices):[];
+ const choices=venue?diningMenu(venue,prices):[];
  const busy=state&&["preparing","eating"].includes(state.phase);
  const sit=(index=0)=>{
    if(!venue||!seating(venue)[index]||busy||state?.phase==="served")return;

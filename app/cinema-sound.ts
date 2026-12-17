@@ -1,3 +1,5 @@
+import {beat, scheduleWinterBar} from "./winter-score";
+
 // All pitches are MIDI note numbers. The audio graph is created on the first
 // gesture, never while the server or a preview crawler is rendering the page.
 function makeStudio(ctx: AudioContext) {
@@ -83,19 +85,6 @@ export function ensureSound() {
   if (studio.ctx.state === "suspended") void studio.ctx.resume().catch(() => {});
 }
 
-// Original six-eight nocturne. The four left-hand notes ring into each other
-// beneath a deliberately sparse upper voice. Zero leaves a breath in the line.
-const winter = [
-  [38, 45, 54, 57, 69, 73, 76], [35, 42, 50, 57, 78, 0, 76],
-  [31, 38, 47, 54, 74, 71, 69], [33, 40, 49, 52, 73, 0, 0],
-  [38, 45, 54, 61, 69, 73, 76], [42, 49, 57, 61, 81, 80, 76],
-  [43, 50, 59, 62, 79, 78, 74], [33, 40, 49, 52, 76, 0, 73],
-  [35, 42, 50, 57, 74, 78, 81], [42, 49, 57, 61, 80, 0, 76],
-  [43, 50, 59, 62, 78, 76, 71], [38, 45, 54, 57, 69, 0, 0],
-  [40, 47, 55, 62, 71, 74, 78], [43, 50, 59, 62, 79, 78, 74],
-  [33, 40, 49, 52, 76, 73, 69], [38, 45, 54, 61, 74, 0, 0],
-];
-
 function mixMusic() {
   if (!studio) return;
   const { ctx, music } = studio;
@@ -117,23 +106,13 @@ export function setMusic(enabled: boolean) {
   ensureSound();
   if (!studio) return;
   const { ctx, note } = studio;
-  const beat = 0.465;
   let next = ctx.currentTime + 0.065;
   let bar = 0;
   // Schedule one bar ahead on the audio clock so frame drops don't affect timing.
   const schedule = () => {
     if (ctx.state !== "running" || next > ctx.currentTime + 0.45) return;
     next = Math.max(next, ctx.currentTime + 0.015);
-    const [bass, fifth, third, high, a, b, c] = winter[bar % winter.length];
-    const alternate = bar % 4 === 2;
-    note(next, bass, 0.102, false, 1.2);
-    note(next + beat, fifth, 0.064, false);
-    note(next + beat * 2.03, alternate ? high : third, 0.056, false);
-    note(next + beat * 3.06, alternate ? third : high, 0.061, false);
-    note(next + beat * 4.96, fifth + 12, 0.039, false, 0.7);
-    note(next + 0.026, a, 0.092, false);
-    if (b) note(next + beat * 2.48, b, 0.069, false);
-    if (c) note(next + beat * 3.55, c, 0.076, false);
+    scheduleWinterBar(next, bar, (time, pitch, level, tail) => note(time, pitch, level, false, tail));
     next += beat * 6;
     bar++;
   };
