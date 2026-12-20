@@ -1,3 +1,11 @@
+# 雪松镇 · 冬至灯会
+
+Jingle Junction 电影版。使用 Node 24、Python 3.10+ 与支持 WebGL 2 的浏览器。首次运行 `npm run install:ci`，再运行 `npm run cinema`，打开 http://127.0.0.1:5250/ 。
+
+[玩法与建模说明](CINEMATIC.md) · [工单与 CLI](TICKETS.md)
+
+---
+
 # vinext-starter
 
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.

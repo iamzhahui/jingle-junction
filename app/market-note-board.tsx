@@ -8,6 +8,7 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
 }) {
   const zh = language === "zh";
   const [latest,setLatest] = useState<MarketNotes | null>(null);
+  const [cutoff,setCutoff] = useState(() => Date.now()-NOTE_LIFETIME);
   const [older,setOlder] = useState<MarketNote[]>([]);
   const [olderCursor,setOlderCursor] = useState<number | null>(null);
   const [text,setText] = useState("");
@@ -38,7 +39,10 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
       } finally { pending = false; }
     }
     void refresh();
-    const timer = window.setInterval(refresh,4000);
+    const timer = window.setInterval(() => {
+      setCutoff(Date.now()-NOTE_LIFETIME);
+      void refresh();
+    },4000);
     return () => { window.clearInterval(timer); abort.abort(); };
   },[]);
 
@@ -71,7 +75,7 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
 
   const cursor = older.length ? olderCursor : latest?.olderThan;
   const notes = [...new Map([...(latest?.notes??[]),...older]
-    .filter(note=>note.createdAt>Date.now()-NOTE_LIFETIME).map(note=>[note.id,note])).values()]
+    .filter(note=>note.createdAt>cutoff).map(note=>[note.id,note])).values()]
     .sort((a,b)=>b.id-a.id);
   const time = new Intl.DateTimeFormat(zh?"zh-CN":"en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 

@@ -1,3 +1,4 @@
+import { wetStone,type createIce } from "./cinema-street";
 import * as THREE from "three";
 
 import { ENTRY_Z, FOUNTAIN_SITE, MARKET_FENCES, MARKET_LANES, PLAZA_RADIUS } from "./market-landmarks";
@@ -137,11 +138,11 @@ export function makeLanternGlow() {
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,toneMapped:false });
+  return new THREE.MeshBasicMaterial({ map, transparent:true, depthWrite:false, opacity:.34, blending:THREE.AdditiveBlending,toneMapped:false });
 }
 
-export function buildMarketPavement(scene: THREE.Scene, map: THREE.Texture) {
-  const paving = new THREE.MeshStandardMaterial({map,color:0xffdbbe,roughness:.36,metalness:.12,emissive:0x462f30,emissiveIntensity:.23});
+export function buildMarketPavement(scene: THREE.Scene, map: THREE.Texture, ice:ReturnType<typeof createIce>) {
+  const paving = wetStone(map,ice);
   const path = (geometry: THREE.BufferGeometry, x: number, y: number, z: number, yaw=0) => {
     const positions = geometry.getAttribute("position");
     const uv = geometry.getAttribute("uv");
@@ -385,8 +386,6 @@ export function buildMarketFestoon(scene:THREE.Scene) {
   const edge=surface(0x244035), red=lit(0xff572f), golden=lit(0xffad3c);
   const bulb=new THREE.SphereGeometry(.09,8,6);
   const spans=[
-    [[-4.48,4.8,13.2],[4.48,4.8,13.2]],
-    [[-4.5,4.7,25],[4.5,4.7,25]],
     [[-4.5,4.8,-19],[4.5,4.8,-19]],
     [[-4.5,4.85,-29],[4.5,4.85,-29]],
     [[-18.9,4.1,-.6],[-18.9,4.1,5.65]],
