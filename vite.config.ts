@@ -6,6 +6,8 @@ import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
 import { sites } from "./scripts/vite/sites-vite-plugin";
 import { connectorPreview } from "./scripts/vite/connector-preview-plugin.mjs";
 
+// Cloudflare builds should set JJ_D1_DATABASE_ID and JJ_D1_DATABASE_NAME.
+// Initialize the D1 database using drizzle/0000_pale_tony_stark.sql.
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID = process.env.JJ_D1_DATABASE_ID ??
   "00000000-0000-4000-8000-000000000000";
 
