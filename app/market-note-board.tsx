@@ -13,7 +13,7 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
   const [text,setText] = useState("");
   const [busy,setBusy] = useState(false);
   const [paused,setPaused] = useState(false);
-  const [status,setStatus] = useState<"read" | "send" | "rate" | "posted" | null>(null);
+  const [status,setStatus] = useState<"read" | "send" | "rate" | "rejected" | "posted" | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const touching = useRef(false);
   const revision = useRef(0);
@@ -81,6 +81,7 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
     setBusy(true);
     try {
       const response=await fetch("/api/market-notes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({guest,name,text})});
+      if (response.status===422) { setStatus("rejected"); return; }
       if (response.status===429) { setStatus("rate"); return; }
       if (!response.ok) throw new Error();
       revision.current++;
@@ -136,6 +137,7 @@ export default function MarketNoteBoard({ language, guest, name, onClose }: {
         read:zh?"暂时读不到留言，正在重试。":"Could not load notes. Retrying…",
         send:zh?"发送失败，请再试一次。":"Could not post your note. Try again.",
         rate:zh?"等几秒再贴下一张吧。":"Wait a few seconds before posting again.",
+        rejected:zh?"留言未通过内容检查，未发布。请修改后重试。":"Your note wasn’t published. Please edit it and try again.",
         posted:zh?"留言已贴上。":"Your note is on the board.",
       })[status]}</p>}
     </form>

@@ -1,3 +1,4 @@
+import { rejectsMarketNoteField } from "./market-note-policy";
 import { CINEMA_SEATS, NOTE_LIFETIME, type CinemaStatus, type MarketNotes } from "../lib/market-cabins";
 
 const noCache = { "Cache-Control": "no-store" };
@@ -82,7 +83,7 @@ export async function pruneMarketNotes(db: D1Database | undefined) {
   }
 }
 
-export async function handleMarketNotes(request: Request, db: D1Database | undefined) {
+export async function handleMarketNotes(request: Request, db: D1Database | undefined, extraTerms?: string) {
   if (!["GET", "POST"].includes(request.method)) return reply({ error: "method" }, 405);
   if (request.method === "POST" && !sameOrigin(request)) return reply({ error: "origin" }, 403);
   if (!db) return reply({ error: "unavailable" }, 503);
@@ -113,6 +114,7 @@ export async function handleMarketNotes(request: Request, db: D1Database | undef
   const name = body.name.trim();
   const text = body.text.trim();
   if (!name || name.length > 12 || !text || text.length > 160) return reply({ error:"note" },400);
+  if (rejectsMarketNoteField(name, extraTerms) || rejectsMarketNoteField(text, extraTerms)) return reply({ error:"note_rejected" },422);
   const write = db.prepare(`
     INSERT INTO market_notes (guest, name, text, created_at)
     SELECT ?, ?, ?, ?

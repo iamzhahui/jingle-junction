@@ -6,10 +6,10 @@ import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 const worker = {
-  async fetch(request: Request, env: Cloudflare.Env & { ABLY_API_KEY?: string }, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  async fetch(request: Request, env: Cloudflare.Env & { ABLY_API_KEY?: string; JJ_NOTE_BLOCKLIST_EXTRA?: string }, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     const url = new URL(request.url);
     if (url.pathname === "/api/cinema") return handleCinema(request, env.DB, allowedRooms);
-    if (url.pathname === "/api/market-notes") return handleMarketNotes(request, env.DB);
+    if (url.pathname === "/api/market-notes") return handleMarketNotes(request, env.DB, env.JJ_NOTE_BLOCKLIST_EXTRA);
     if (url.pathname === "/api/market-room") {
       ctx.waitUntil(pruneMarketNotes(env.DB));
       return handleMarketRoom(request,env.DB,allowedRooms);
