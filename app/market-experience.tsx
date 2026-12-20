@@ -2,7 +2,6 @@
 
 import {useTable} from "./dining";
 import {greeting} from "./street-chat";
-import TicketTools from "./ticket-tools";
 import {Music2, Volume2, Minus, Plus, UserRound, UsersRound} from "lucide-react";
 
 import { MARKET_SPAWN } from "./market-landmarks";import { Realtime } from "ably";
@@ -822,7 +821,7 @@ export default function MarketExperience() {
           <header className="topbar">
             <div className="brand-lockup">
               <span className="brand-mark">✦</span>
-              <span><span className="brand-name">JINGLE JUNCTION</span><span className="brand-sub">雪松镇 · 冬至灯会</span></span>
+              <span><span className="brand-name">JINGLE JUNCTION</span><span className="brand-sub">雪灯圣诞集市</span></span>
             </div>
             <div className="hud-actions">
               <button className="hud-pill" onClick={()=>setBagOpen(true)} aria-label={t.wallet} title={t.wallet}>{wallet} 金币 · 背包 {gifts.length}</button>
@@ -842,7 +841,6 @@ export default function MarketExperience() {
                 setJoined(false);
                 setConnection("idle");
               }}><UserRound size={17}/></button>
-              <TicketTools/>
             </div>
           </header>
           <button className="chat-toggle" onClick={()=>setChatOpen(!chatOpen)}>{language==="zh"?"在线聊天 / 结伴":"Chat / Together"} · {peers.length}</button>
@@ -850,9 +848,9 @@ export default function MarketExperience() {
             <nav className="town-tools" aria-label="小镇菜单">
               <button aria-keyshortcuts="J" title="手记（J）" onClick={()=>setPanel("story")}>手记</button><button aria-keyshortcuts="M" title="地图（M）" onClick={()=>setPanel("map")}>地图</button><button aria-keyshortcuts="C" title="换装（C）" onClick={()=>setPanel("wardrobe")}>换装</button><button className="hotkey-menu" title="快捷键（K）" aria-keyshortcuts="K" onClick={()=>setPanel("keys")}>快捷键</button>
             </nav>
-            {tour?<section className="room-title"><small>雪松镇　/　室内</small><b>{tour.name}</b><button onClick={leaveRoom}>出门 <kbd>Esc</kbd></button></section>:<aside className="task-pin">
+            {tour?<section className="room-title"><small>雪灯集市　/　室内</small><b>{tour.name}</b><button onClick={leaveRoom}>出门 <kbd>Esc</kbd></button></section>:<aside className="task-pin">
               <button aria-keyshortcuts="J" title="手记（J）" onClick={()=>setPanel("story")}><small>LV. {level}　·　{life.xp} XP {warm>0?"　暖身 "+warm+"s":""}</small>
-              <b>{chapter?.title??"雪松镇 · 灯火守护人"}</b>
+              <b>{chapter?.title??"雪灯集市 · 灯火守护人"}</b>
               <span>{missingCookie?"请补买一份姜饼":chapter?.hint??"点灯工程完成，自由探索小镇吧"}</span></button>
               {destination&&<button className="fast" title="前往目的地（G）" aria-keyshortcuts="G" onClick={()=>visit(destination)}>前往 ↗</button>}
             </aside>}
@@ -876,7 +874,7 @@ export default function MarketExperience() {
                 <div className="town-talk"><img src={"/cinema/cast/"+citizens[person].look+".png"} alt=""/><p>{chapter?.person===person?(missingCookie?"听说诺拉烤了姜饼？能帮我去姜饼摊带一份过来吗？":chapter.story):citizens[person].greeting}</p></div>
                 {missingCookie&&person===2?<button ref={actionRef} className="go use-key" onClick={()=>visit("bakery")}>去姜饼摊</button>:<button ref={actionRef} className="go use-key" onClick={()=>talk(person)}>{chapter?.person===person?chapter.action:"聊聊近况"}</button>}
               </>}
-              {panel==="map"&&<><h2>雪松镇导览</h2><p>选地点直接抵达。街边按 F 和摊主聊聊，1 现吃，2 打包。滑梯需先沿木梯上楼。</p>
+              {panel==="map"&&<><h2>雪灯集市导览</h2><p>选地点直接抵达。街边按 F 和摊主聊聊，1 现吃，2 打包。滑梯需先沿木梯上楼。</p>
                 <h3>广场与游乐</h3>
                 <div className="town-grid">{(Object.keys(stops) as Stop[]).filter(k=>!["cafe","cinema","cocoa","bakery"].includes(k)).map(k=><button key={k} onClick={()=>visit(k)}>{stops[k][0]} <i>{destination===k?"◆":"↗"}</i></button>)}</div>
                 <h3>圣诞美食街　{life.tasted.length} / {FOOD_TRAIL.length}</h3>

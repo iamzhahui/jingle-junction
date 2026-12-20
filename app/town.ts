@@ -24,7 +24,7 @@ export const outfits=[
   {name:"雪松金羽披风",color:"#d49521",price:0,level:1},
 ];
 export const chapters: {title:string;hint:string;where:Stop;person?:number;story?:string;action?:string;pay:number}[]=[
- {title:"初来雪松镇",hint:"找南门的米娅报到",where:"entry",person:0,story:"终于等到你了！今晚是冬至灯会，游乐园的灯却全熄了。你愿意帮忙吗？先去前面左手的咖啡屋，喝杯热可可暖暖身子。",action:"接下灯会委托",pay:8},
+ {title:"初到雪灯集市",hint:"找南门的米娅报到",where:"entry",person:0,story:"终于等到你了！今晚是冬至灯会，游乐园的灯却全熄了。你愿意帮忙吗？先去前面左手的咖啡屋，喝杯热可可暖暖身子。",action:"接下灯会委托",pay:8},
  {title:"掌心的热可可",hint:"去热可可小屋门前按 F 买一杯",where:"cocoa",pay:12},
  {title:"一封甜味的信",hint:"找到面包师诺拉",where:"nora",person:1,story:"米娅让你来的？约翰修木马忘了晚餐。请从广场左侧的姜饼摊带一块姜饼给他，别在路上偷吃了。",action:"接下送餐任务",pay:6},
  {title:"雪夜送餐",hint:"去姜饼摊，按 2 打包带走",where:"bakery",pay:0},
